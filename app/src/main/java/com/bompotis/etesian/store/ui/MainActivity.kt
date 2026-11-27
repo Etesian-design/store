@@ -12,8 +12,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bompotis.etesian.store.ChangeBus
@@ -174,34 +172,21 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    // Back from another tab returns to Home (registered only while not on Home).
-    private val backToHome = OnBackInvokedCallback { selectTab(TAB_HOME) }
-    private var backRegistered = false
-
-    private fun updateBack() {
-        val want = tab != TAB_HOME
-        if (want == backRegistered) return
-        if (want) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_DEFAULT, backToHome)
-        } else {
-            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backToHome)
-        }
-        backRegistered = want
-    }
-
     private val tabIds = listOf("home", "categories", "search", "updates")
     private val tabIcons = listOf(R.drawable.ic_tab_home, R.drawable.ic_tab_categories,
         R.drawable.ic_tab_search, R.drawable.ic_tab_updates)
     private val tabLabels = listOf(R.string.tab_home, R.string.tab_categories, R.string.tab_search, R.string.tab_updates)
 
-    /** The system toolbar: Back off Home, and the four views as tabs, the current one selected. */
+    /**
+     * The system toolbar: the four views as tabs, the current one selected. N9: tabs are the top level, so no Back
+     * between them; Back leaves the Store from any tab (2026-11-27, owner: a Back appeared on switching tabs).
+     */
     private fun updateSystemBar() {
         if (!EtesianToolbar.isAvailable(this)) return
         val items = tabIds.indices.map { i ->
             EtesianToolbar.Item.tab(tabIds[i], tabIcons[i], getString(tabLabels[i]), i == tab)
         }
-        EtesianToolbar.of(this).setBack(tab != TAB_HOME)
+        EtesianToolbar.of(this).setBack(false)
             .setItems(items) { id -> tabIds.indexOf(id).takeIf { it >= 0 }?.let(::selectTab) }
     }
 
@@ -232,7 +217,6 @@ class MainActivity : Activity() {
                 ""
             }
         }
-        updateBack()
         tabs.forEachIndexed { i, t -> t.setTextColor(if (i == tab) Ui.BLUE else Ui.TEXT) }
         updateSystemBar()
         search.visibility = if (tab == TAB_SEARCH) View.VISIBLE else View.GONE
