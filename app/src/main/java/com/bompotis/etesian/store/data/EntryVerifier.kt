@@ -16,7 +16,15 @@ object EntryVerifier {
 
     class Entry(val timestamp: Long, val indexName: String, val indexSha256: String, val indexSize: Long)
 
-    fun readVerifiedEntry(jar: File): String {
+    /** entry.json, checked against F-Droid's key. */
+    fun readVerifiedEntry(jar: File): String = readVerifiedEntry(jar, FDROID_FINGERPRINT).first
+
+    /**
+     * entry.json and the fingerprint of the key it is signed with, which must be [fingerprint]; an empty one accepts
+     * any single key (the caller then pins it).
+     */
+    fun readVerifiedEntry(jar: File, fingerprint: String): Pair<String, String> {
+        var signer = ""
         JarFile(jar, true).use { jf ->
             val entry = jf.getJarEntry("entry.json")
                 ?: throw SecurityException("entry.jar has no entry.json")
@@ -29,11 +37,13 @@ object EntryVerifier {
             for (cert in certs) {
                 if (cert !is X509Certificate) throw SecurityException("Unexpected certificate type")
                 val fp = Http.sha256(cert.encoded)
-                if (!fp.equals(FDROID_FINGERPRINT, ignoreCase = true)) {
+                if (fingerprint.isNotEmpty() && !fp.equals(fingerprint, ignoreCase = true)) {
                     throw SecurityException("entry.jar signed by unknown key $fp")
                 }
+                if (signer.isNotEmpty() && !signer.equals(fp, ignoreCase = true)) throw SecurityException("entry.jar has more than one signer")
+                signer = fp.uppercase()
             }
-            return String(bytes, Charsets.UTF_8)
+            return String(bytes, Charsets.UTF_8) to signer
         }
     }
 

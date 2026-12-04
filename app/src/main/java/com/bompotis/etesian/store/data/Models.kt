@@ -28,7 +28,11 @@ class FdroidApp(
     val added: Long,
     val lastUpdated: Long,
     val suggested: Version,
-)
+) {
+    /** The repository it comes from: its icon, screenshots and APK are under this address. */
+    var repo: String = Repos.FDROID
+    fun file(path: String) = repo + path
+}
 
 class Category(val id: String, val name: String)
 

@@ -75,7 +75,7 @@ class Installer(private val context: Context, private val scope: CoroutineScope)
                     val apk = File(apkDir, "${pkg}_${v.versionCode}.apk")
                     var last = -2
                     Http.download(
-                        Repository.BASE + v.apkName, apk,
+                        app.file(v.apkName), apk,
                         expectedSha256 = v.sha256,
                         expectedSize = if (v.size > 0) v.size else -1,
                         cancelled = { !ctx.isActive },

@@ -1,6 +1,7 @@
 package com.bompotis.etesian.store.data
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.util.Log
 import com.bompotis.etesian.store.ChangeBus
 import java.io.File
@@ -14,23 +15,26 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * The f-droid.org main repository. The index is only accepted when entry.jar is signed by
- * F-Droid's key and index-v2.json matches the SHA-256 that entry.json pins. The verified
- * index is cached in filesDir and checked again against the cached entry on load.
+ * The repositories' apps ([Repos], in priority order). A repository's index is only accepted when its entry.jar is
+ * signed by the repository's key and index-v2.json matches the SHA-256 that entry.json pins. Each verified index is
+ * cached in filesDir and checked again against its cached entry on load; [index] is them merged, the first repository
+ * winning for an app found in more than one.
  */
-class Repository(context: Context, private val scope: CoroutineScope) {
+class Repository(private val context: Context, private val scope: CoroutineScope) {
     companion object {
-        const val BASE = "https://f-droid.org/repo"
+        const val BASE = Repos.FDROID
         private const val TAG = "EtesianStore"
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val KEY_LAST_CHECK = "last_check"
+        /** How often to look for new apps on its own: 1 (daily), 7 (weekly) or 0 (only when asked). */
+        const val KEY_INTERVAL = "check_days"
+        /** True: looks on its own only on an unmetered network. */
+        const val KEY_WIFI_ONLY = "wifi_only"
     }
 
-    private val dir = File(context.filesDir, "fdroid").apply { mkdirs() }
-    private val indexFile = File(dir, "index-v2.json")
-    private val entryFile = File(dir, "entry.json")
     private val prefs = context.getSharedPreferences("repo", Context.MODE_PRIVATE)
     private val mutex = Mutex()
+    private val loaded: MutableMap<String, RepoIndex> = java.util.concurrent.ConcurrentHashMap()
 
     @Volatile var index: RepoIndex? = null
         private set
@@ -38,13 +42,25 @@ class Repository(context: Context, private val scope: CoroutineScope) {
         private set
     @Volatile var error: String? = null
         private set
+    /** Per repository: the last error ("" when it was read fine), for the settings. */
+    val status = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    var intervalDays: Int
+        get() = prefs.getInt(KEY_INTERVAL, 1)
+        set(v) { prefs.edit().putInt(KEY_INTERVAL, v).apply() }
+    var wifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_WIFI_ONLY, false)
+        set(v) { prefs.edit().putBoolean(KEY_WIFI_ONLY, v).apply() }
+
+    private fun dir(r: Repo) = File(context.filesDir, r.folder).apply { mkdirs() }
 
     fun start(): Job = scope.launch {
         mutex.withLock {
             busy = true
             ChangeBus.post(ChangeBus.INDEX)
             try {
-                loadCached()
+                Repos.list(context).filter { it.enabled }.forEach { r -> loadCached(r)?.let { loaded[r.address] = it } }
+                merge()
             } finally {
                 busy = false
                 ChangeBus.post(ChangeBus.INDEX)
@@ -53,23 +69,53 @@ class Repository(context: Context, private val scope: CoroutineScope) {
         refresh(force = false)
     }
 
-    /** Manual refresh with [force]; otherwise checks the repo at most once a day. */
+    /** The list changed in the settings: shows what is cached at once, then fetches what is new. */
+    fun reload(): Job = scope.launch {
+        mutex.withLock {
+            val on = Repos.list(context).filter { it.enabled }
+            loaded.keys.retainAll(on.map { it.address }.toSet())
+            on.filter { it.address !in loaded }.forEach { r -> loadCached(r)?.let { loaded[r.address] = it } }
+            merge()
+            ChangeBus.post(ChangeBus.INDEX)
+        }
+        refresh(force = false)
+    }
+
+    /** Manual refresh with [force]; otherwise as often as the settings say, and on Wi-Fi only if they say so. */
     fun refresh(force: Boolean): Job = scope.launch {
         mutex.withLock {
             val last = prefs.getLong(KEY_LAST_CHECK, 0)
             val now = System.currentTimeMillis()
-            if (!force && index != null && now - last in 0 until DAY_MS) return@withLock
+            val repos = Repos.list(context).filter { it.enabled }
+            // A repository just switched on is read at once, whatever the schedule.
+            val missing = repos.filter { it.address !in loaded }
+            val todo = if (force) repos else {
+                val days = intervalDays
+                val due = days != 0 && now - last !in 0 until days * DAY_MS &&
+                    !(wifiOnly && context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
+                if (due) repos else missing
+            }
+            if (todo.isEmpty()) return@withLock
             busy = true
             error = null
             ChangeBus.post(ChangeBus.INDEX)
             try {
-                update()
-                prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Repository update failed", e)
-                error = e.message ?: e.javaClass.simpleName
+                val failed = mutableListOf<String>()
+                for (r in todo) {
+                    try {
+                        update(r)
+                        status[r.address] = ""
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Repository update failed: ${r.address}", e)
+                        status[r.address] = e.message ?: e.javaClass.simpleName
+                        failed += r.name.ifEmpty { r.address }
+                    }
+                }
+                merge()
+                if (failed.isNotEmpty()) error = "Couldn't read " + failed.joinToString()
+                if (todo.size == repos.size) prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
             } finally {
                 busy = false
                 ChangeBus.post(ChangeBus.INDEX)
@@ -77,51 +123,76 @@ class Repository(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private fun loadCached() {
-        if (!indexFile.exists() || !entryFile.exists()) return
-        try {
+    /** All enabled repositories' apps, the first repository winning; their categories together. */
+    private fun merge() {
+        val order = Repos.list(context).filter { it.enabled }
+        if (order.none { it.address in loaded }) { index = null; return }
+        val apps = LinkedHashMap<String, FdroidApp>()
+        val cats = LinkedHashMap<String, Category>()
+        var ts = 0L
+        for (r in order) {
+            val i = loaded[r.address] ?: continue
+            ts = maxOf(ts, i.timestamp)
+            i.apps.forEach { (pkg, a) -> if (pkg !in apps) apps[pkg] = a }
+            i.categories.forEach { c -> cats.putIfAbsent(c.id, c) }
+        }
+        index = RepoIndex(ts, apps, cats.values.toList())
+    }
+
+    private fun loadCached(r: Repo): RepoIndex? {
+        val d = dir(r)
+        val indexFile = File(d, "index-v2.json"); val entryFile = File(d, "entry.json")
+        if (!indexFile.exists() || !entryFile.exists()) return null
+        return try {
             val entry = EntryVerifier.parse(entryFile.readText())
             if (Http.sha256(indexFile) != entry.indexSha256) {
                 Log.w(TAG, "Cached index doesn't match its entry; discarding")
-                indexFile.delete()
-                entryFile.delete()
-                return
-            }
-            index = IndexParser().parse(indexFile)
+                indexFile.delete(); entryFile.delete()
+                null
+            } else IndexParser().parse(indexFile).also { idx -> idx.apps.values.forEach { it.repo = r.address } }
         } catch (e: Exception) {
             Log.w(TAG, "Can't load cached index", e)
+            null
         }
     }
 
-    private suspend fun update() {
+    private suspend fun update(r: Repo) {
         val ctx = coroutineContext
-        val jar = File(dir, "entry.jar")
+        val d = dir(r)
+        val indexFile = File(d, "index-v2.json"); val entryFile = File(d, "entry.json")
+        val jar = File(d, "entry.jar")
         try {
-            Http.download("$BASE/entry.jar", jar, cancelled = { !ctx.isActive })
-            val entryText = EntryVerifier.readVerifiedEntry(jar)
+            Http.download("${r.address}/entry.jar", jar, cancelled = { !ctx.isActive })
+            val (entryText, signer) = EntryVerifier.readVerifiedEntry(jar, r.fingerprint)
+            if (r.fingerprint.isEmpty()) {
+                // First contact with a repository added without its fingerprint: from now on only this key.
+                Repos.save(context, Repos.list(context).map { if (it.address == r.address) it.copy(fingerprint = signer) else it })
+            }
             val entry = EntryVerifier.parse(entryText)
-            val cached = if (entryFile.exists()) {
-                runCatching { EntryVerifier.parse(entryFile.readText()) }.getOrNull()
-            } else null
-            if (cached != null && index != null && indexFile.exists()) {
+            val cached = if (entryFile.exists()) runCatching { EntryVerifier.parse(entryFile.readText()) }.getOrNull() else null
+            if (cached != null && r.address in loaded && indexFile.exists()) {
                 if (cached.indexSha256 == entry.indexSha256) return // unchanged
                 if (entry.timestamp < cached.timestamp) {
                     throw SecurityException("Repository offered an older index than the cached one")
                 }
             }
-            val tmp = File(dir, "index-v2.json.new")
+            val tmp = File(d, "index-v2.json.new")
             Http.download(
-                BASE + entry.indexName, tmp,
+                r.address + entry.indexName, tmp,
                 expectedSha256 = entry.indexSha256,
                 expectedSize = entry.indexSize,
                 cancelled = { !ctx.isActive },
             )
             val parsed = IndexParser().parse(tmp)
+            parsed.apps.values.forEach { it.repo = r.address }
             if (!tmp.renameTo(indexFile)) throw java.io.IOException("Can't store index")
             entryFile.writeText(entryText)
-            index = parsed
+            loaded[r.address] = parsed
         } finally {
             jar.delete()
         }
     }
+
+    /** How many apps a repository gave, for the settings; null before it was read. */
+    fun count(address: String): Int? = loaded[address]?.apps?.size
 }

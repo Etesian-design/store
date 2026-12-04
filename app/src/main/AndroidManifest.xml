@@ -47,6 +47,11 @@
             android:name=".ui.CategoryActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <receiver
             android:name=".install.InstallReceiver"
             android:exported="false" />

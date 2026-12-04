@@ -76,6 +76,8 @@ class MainActivity : Activity() {
         }
         val header = Ui.Header(this, getString(R.string.app_name))
         header.action(getString(R.string.refresh)) { app.repo.refresh(force = true) }
+        header.action(getString(R.string.settings)) { startActivity(android.content.Intent(this, SettingsActivity::class.java)) }
+            .apply { (layoutParams as? LinearLayout.LayoutParams)?.marginStart = d(8) }
         root.addView(header.view)
 
         status = Ui.text(this, 14f, Ui.SECONDARY).apply {

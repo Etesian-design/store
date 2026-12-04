@@ -136,7 +136,7 @@ class AppActivity : Activity() {
         val icon = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         Ui.squircle(icon)
         row.addView(icon, LinearLayout.LayoutParams(iconPx, iconPx))
-        store.images.load(icon, app.icon?.let { RepositoryUrls.file(it) }, iconPx)
+        store.images.load(icon, app.icon?.let { app.file(it) }, iconPx)
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -180,7 +180,7 @@ class AppActivity : Activity() {
             strip.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, h).apply {
                 marginEnd = d(8)
             })
-            store.images.load(iv, RepositoryUrls.file(s), h)
+            store.images.load(iv, app.file(s), h)
         }
         val scroller = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false

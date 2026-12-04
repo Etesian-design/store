@@ -138,7 +138,7 @@ class AppAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
                 val app = item.app
                 holder.name.text = app.name
                 holder.summary.text = app.summary
-                images.load(holder.icon, app.icon?.let { RepositoryUrls.file(it) }, iconPx)
+                images.load(holder.icon, app.icon?.let { app.file(it) }, iconPx)
                 AppActions.bind(holder.button, app)
                 holder.button.setOnClickListener { AppActions.perform(activity, app) }
                 holder.itemView.setOnClickListener { AppActivity.start(activity, app.packageName) }
@@ -147,6 +147,4 @@ class AppAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
     }
 }
 
-object RepositoryUrls {
-    fun file(path: String) = com.bompotis.etesian.store.data.Repository.BASE + path
-}
+
