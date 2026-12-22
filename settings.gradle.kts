@@ -7,6 +7,9 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        // Google's mirror of Maven Central first: Maven Central itself answers 429 (too many requests) to GitHub's
+        // shared runners, which failed a release (2026-12-22). Maven Central stays as the fallback.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -15,6 +18,9 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Google's mirror of Maven Central first: Maven Central itself answers 429 (too many requests) to GitHub's
+        // shared runners, which failed a release (2026-12-22). Maven Central stays as the fallback.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
         mavenCentral()
         // Etesian's shared UI libraries (github.com/Etesian-design/android-ui). GitHub Packages wants a token even for
         // public packages: GITHUB_PACKAGES_TOKEN (classic, read:packages), or a workflow's own GITHUB_TOKEN.
