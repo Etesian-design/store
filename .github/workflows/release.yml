@@ -59,13 +59,17 @@ jobs:
           KS_PASS: ${{ secrets.ETESIAN_APP_KEYSTORE_PASS }}
           V: ${{ steps.next.outputs.version }}
         run: |
-          # Up to 3 times: a download refused by a package server must not cost a release.
-          for i in 1 2 3; do
-            ./gradlew --no-daemon -q -PuiDir=android-ui -PstoreVersion="$V" :app:testDebugUnitTest :app:assembleRelease && break
-            [ "$i" = 3 ] && exit 1; sleep $((i * 30))
-          done
           printf %s "$KS" | base64 -d > "$RUNNER_TEMP/app.p12"
           trap 'rm -f "$RUNNER_TEMP/app.p12"' EXIT
+          # The Store holds releases of Etesian's own apps to the Etesian app key: the SHA-256 of its certificate,
+          # read from the key that signs this release itself.
+          KEY=$(keytool -list -rfc -keystore "$RUNNER_TEMP/app.p12" -storepass:env KS_PASS | openssl x509 -outform der | sha256sum | cut -d' ' -f1)
+          echo "$KEY" | grep -qE '^[0-9a-f]{64}$'
+          # Up to 3 times: a download refused by a package server must not cost a release.
+          for i in 1 2 3; do
+            ./gradlew --no-daemon -q -PuiDir=android-ui -PstoreVersion="$V" -PetesianKeySha256="$KEY" :app:testDebugUnitTest :app:assembleRelease && break
+            [ "$i" = 3 ] && exit 1; sleep $((i * 30))
+          done
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p release; A="release/EtesianStore-$V.apk"
           "$BT/apksigner" sign --v4-signing-enabled false --ks "$RUNNER_TEMP/app.p12" --ks-pass env:KS_PASS \
@@ -73,6 +77,8 @@ jobs:
           "$BT/apksigner" verify "$A"
           # every Etesian app must carry the app key, or the apps stop trusting each other and updates are refused
           "$BT/apksigner" verify --print-certs "$A" | grep -q "Signer #1 certificate DN: CN=Etesian$"
+          # and the key the Store was built to expect is the one that signed it
+          "$BT/apksigner" verify --print-certs "$A" | grep -q "Signer #1 certificate SHA-256 digest: $KEY$"
           (cd release && sha256sum "$(basename "$A")" > "$(basename "$A").sha256")
       - name: Release
         id: semrel

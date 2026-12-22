@@ -71,6 +71,15 @@ object AppActions {
             launchable = ctx.packageManager.getLaunchIntentForPackage(app.packageName) != null,
         )
 
+    /** The installed apps the catalogue has a newer version of, signed like the copy on the phone; by name. */
+    fun updates(ctx: Context, idx: com.bompotis.etesian.store.data.RepoIndex): List<FdroidApp> =
+        ctx.packageManager.getInstalledPackages(
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+        ).mapNotNull { info ->
+            val a = idx.apps[info.packageName] ?: return@mapNotNull null
+            if (action(ctx, a, info) == Action.UPDATE) a else null
+        }.sortedBy { it.name.lowercase() }
+
     /** Styles [button] for [app]'s current action or install progress. */
     fun bind(button: TextView, app: FdroidApp) {
         val ctx = button.context

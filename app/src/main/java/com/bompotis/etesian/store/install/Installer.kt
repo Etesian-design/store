@@ -38,7 +38,11 @@ import kotlinx.coroutines.sync.withLock
  * other phone the system asks the user (STATUS_PENDING_USER_ACTION, handled in [InstallReceiver]),
  * except for updates of apps this Store installed, which Android then lets through unattended.
  */
-class Installer(private val context: Context, private val scope: CoroutineScope) {
+class Installer(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val github: com.bompotis.etesian.store.data.github.GithubSource,
+) {
     sealed class State {
         object Queued : State()
         class Downloading(val percent: Int) : State()
@@ -92,6 +96,9 @@ class Installer(private val context: Context, private val scope: CoroutineScope)
 
     fun state(pkg: String): State? = states[pkg]
 
+    /** True while anything is being fetched, installed or removed. */
+    val working: Boolean get() = states.isNotEmpty()
+
     private fun setState(pkg: String, s: State?) {
         if (s == null) states.remove(pkg) else states[pkg] = s
         ChangeBus.post(ChangeBus.PROGRESS)
@@ -106,20 +113,25 @@ class Installer(private val context: Context, private val scope: CoroutineScope)
             val ctx = coroutineContext
             try {
                 installLock.withLock {
-                    val apk = File(apkDir, "${pkg}_${v.versionCode}.apk")
+                    var apk = File(apkDir, "${pkg}_${v.versionCode}.apk")
                     var last = -2
-                    Http.download(
-                        app.file(v.apkName), apk,
-                        expectedSha256 = v.sha256,
-                        expectedSize = if (v.size > 0) v.size else -1,
-                        cancelled = { !ctx.isActive },
-                    ) { done, total ->
+                    val progress = { done: Long, total: Long ->
                         val p = if (total > 0) (done * 100 / total).toInt() else -1
                         if (p != last) {
                             last = p
                             setState(pkg, State.Downloading(p))
                         }
                     }
+                    if (app.github != null) {
+                        // A release's APK: fetched if it isn't there yet, and checked (its SHA-256, its app, its key).
+                        apk = github.prepare(app, { !ctx.isActive }, progress)
+                    } else Http.download(
+                        app.file(v.apkName), apk,
+                        expectedSha256 = v.sha256,
+                        expectedSize = if (v.size > 0) v.size else -1,
+                        cancelled = { !ctx.isActive },
+                        progress = progress,
+                    )
                     setState(pkg, State.Installing)
                     try {
                         commit(pkg, app.name, apk)

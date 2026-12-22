@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Values a Gradle build sets itself (app/build.gradle.kts): here for the build inside an Android tree, which has no
+     release key of its own to hold Etesian's apps to, so the Store trusts the key of the first release it sees. -->
+<resources>
+    <string name="etesian_key_sha256" translatable="false"></string>
+</resources>

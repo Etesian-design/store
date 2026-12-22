@@ -4,7 +4,7 @@
 android_app {
     name: "EtesianStore",
     srcs: ["app/src/main/java/**/*.kt"],
-    resource_dirs: ["app/src/main/res"],
+    resource_dirs: ["app/src/main/res", "rom/res"],
     manifest: ":EtesianStore-manifest",
     platform_apis: true,
     certificate: "platform",

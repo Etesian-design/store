@@ -68,6 +68,12 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tab = savedInstanceState?.getInt(KEY_TAB, TAB_HOME) ?: TAB_HOME
+        if (app.debuggable) intent.getStringExtra("github_base")?.let { base ->
+            // Tests only: a GitHub API of their own (TestHook); "" takes it away again.
+            getSharedPreferences("debug", MODE_PRIVATE).edit().putString("github_base", base).apply()
+            com.bompotis.etesian.store.data.github.TestHook.githubBase = base.ifEmpty { null }
+            app.repo.reloadGithub()
+        }
         val d = { v: Int -> Ui.dp(this, v) }
 
         val root = LinearLayout(this).apply {
@@ -237,10 +243,18 @@ class MainActivity : Activity() {
         }
         when (tab) {
             TAB_HOME -> adapter.items = buildList<Item> {
+                if (idx.etesian.isNotEmpty()) {
+                    add(Item.Section(getString(R.string.section_etesian)))
+                    idx.etesian.forEach { add(Item.App(it)) }
+                }
+                if (idx.fromGithub.isNotEmpty()) {
+                    add(Item.Section(getString(R.string.section_github)))
+                    idx.fromGithub.forEach { add(Item.App(it)) }
+                }
                 add(Item.Section(getString(R.string.section_new)))
-                idx.byAdded.take(10).forEach { add(Item.App(it)) }
+                idx.byAdded.asSequence().filter { it.github == null }.take(10).forEach { add(Item.App(it)) }
                 add(Item.Section(getString(R.string.section_updated)))
-                idx.byUpdated.take(40).forEach { add(Item.App(it)) }
+                idx.byUpdated.asSequence().filter { it.github == null }.take(40).forEach { add(Item.App(it)) }
             }
             TAB_CATEGORIES -> adapter.items = idx.categories.map {
                 Item.Category(it.id, it.name, idx.categoryCounts[it.id] ?: 0)
@@ -293,16 +307,5 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun findUpdates(idx: RepoIndex): List<FdroidApp> {
-        val pm = packageManager
-        val installed = pm.getInstalledPackages(
-            android.content.pm.PackageManager.PackageInfoFlags.of(
-                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong(),
-            ),
-        )
-        return installed.mapNotNull { info ->
-            val a = idx.apps[info.packageName] ?: return@mapNotNull null
-            if (AppActions.action(this, a, info) == Action.UPDATE) a else null
-        }.sortedBy { it.name.lowercase() }
-    }
+    private fun findUpdates(idx: RepoIndex): List<FdroidApp> = AppActions.updates(this, idx)
 }

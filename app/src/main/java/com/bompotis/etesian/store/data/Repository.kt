@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
 import com.bompotis.etesian.store.ChangeBus
+import com.bompotis.etesian.store.data.github.GithubRules
+import com.bompotis.etesian.store.data.github.GithubSource
 import java.io.File
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,8 @@ class Repository(private val context: Context, private val scope: CoroutineScope
     private val prefs = context.getSharedPreferences("repo", Context.MODE_PRIVATE)
     private val mutex = Mutex()
     private val loaded: MutableMap<String, RepoIndex> = java.util.concurrent.ConcurrentHashMap()
+    /** Apps from GitHub repositories' releases: Etesian's own, and the ones the user added. */
+    val github = GithubSource(context)
 
     @Volatile var index: RepoIndex? = null
         private set
@@ -59,6 +63,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
             busy = true
             ChangeBus.post(ChangeBus.INDEX)
             try {
+                github.load()
                 Repos.list(context).filter { it.enabled }.forEach { r -> loadCached(r)?.let { loaded[r.address] = it } }
                 merge()
             } finally {
@@ -68,6 +73,27 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         }
         refresh(force = false)
     }
+
+    /** The GitHub list changed in the settings: asks GitHub at once, whatever the schedule. */
+    fun reloadGithub(): Job = scope.launch {
+        mutex.withLock {
+            busy = true
+            merge()
+            ChangeBus.post(ChangeBus.INDEX)
+            try {
+                val ctx = coroutineContext
+                githubFailed = github.refresh(mayDownload = true, cancelled = { !ctx.isActive })
+                merge()
+                error = if (githubFailed.isEmpty()) null else "Couldn't read " + githubFailed.joinToString()
+            } finally {
+                busy = false
+                ChangeBus.post(ChangeBus.INDEX)
+            }
+        }
+    }
+
+    private var githubFailed: List<String> = emptyList()
+    private val metered: Boolean get() = context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
     /** The list changed in the settings: shows what is cached at once, then fetches what is new. */
     fun reload(): Job = scope.launch {
@@ -89,13 +115,14 @@ class Repository(private val context: Context, private val scope: CoroutineScope
             val repos = Repos.list(context).filter { it.enabled }
             // A repository just switched on is read at once, whatever the schedule.
             val missing = repos.filter { it.address !in loaded }
-            val todo = if (force) repos else {
-                val days = intervalDays
-                val due = days != 0 && now - last !in 0 until days * DAY_MS &&
-                    !(wifiOnly && context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
-                if (due) repos else missing
-            }
-            if (todo.isEmpty()) return@withLock
+            val days = intervalDays
+            val due = force || days != 0 && now - last !in 0 until days * DAY_MS &&
+                !(wifiOnly && context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
+            val todo = if (due) repos else missing
+            // GitHub's repositories with the others when they are due; a release's APK is only fetched to be read on
+            // an unmetered network, or when the user asked.
+            val askGithub = due || github.entries().any { github.status(it.repo) == null }
+            if (todo.isEmpty() && !askGithub) return@withLock
             busy = true
             error = null
             ChangeBus.post(ChangeBus.INDEX)
@@ -113,9 +140,14 @@ class Repository(private val context: Context, private val scope: CoroutineScope
                         failed += r.name.ifEmpty { r.address }
                     }
                 }
+                if (askGithub) {
+                    val ctx = coroutineContext
+                    githubFailed = github.refresh(mayDownload = force || !metered, cancelled = { !ctx.isActive })
+                }
+                failed += githubFailed
                 merge()
                 if (failed.isNotEmpty()) error = "Couldn't read " + failed.joinToString()
-                if (todo.size == repos.size) prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+                if (due) prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
             } finally {
                 busy = false
                 ChangeBus.post(ChangeBus.INDEX)
@@ -126,17 +158,35 @@ class Repository(private val context: Context, private val scope: CoroutineScope
     /** All enabled repositories' apps, the first repository winning; their categories together. */
     private fun merge() {
         val order = Repos.list(context).filter { it.enabled }
-        if (order.none { it.address in loaded }) { index = null; return }
+        val fromGithub = github.apps()
+        if (order.none { it.address in loaded } && fromGithub.isEmpty()) { index = null; return }
         val apps = LinkedHashMap<String, FdroidApp>()
         val cats = LinkedHashMap<String, Category>()
         var ts = 0L
+        fromGithub.forEach { a ->
+            apps.putIfAbsent(a.packageName, a)
+            a.categories.forEach { c -> cats.putIfAbsent(c, Category(c, c)) }
+        }
         for (r in order) {
             val i = loaded[r.address] ?: continue
             ts = maxOf(ts, i.timestamp)
-            i.apps.forEach { (pkg, a) -> if (pkg !in apps) apps[pkg] = a }
+            i.apps.forEach { (pkg, a) ->
+                val g = apps[pkg]
+                if (g == null) apps[pkg] = a
+                else if (g.github != null && GithubRules.otherCatalogueWins(g.suggested.signers, a.suggested.signers, installedSigners(pkg))) apps[pkg] = a
+            }
             i.categories.forEach { c -> cats.putIfAbsent(c.id, c) }
         }
         index = RepoIndex(ts, apps, cats.values.toList())
+    }
+
+    /** The keys of the copy on the phone; null when it isn't installed. */
+    private fun installedSigners(pkg: String): Set<String>? = try {
+        context.packageManager.getPackageInfo(
+            pkg, android.content.pm.PackageManager.PackageInfoFlags.of(android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+        ).signingInfo?.apkContentsSigners?.map { Http.sha256(it.toByteArray()) }?.toSet()
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+        null
     }
 
     private fun loadCached(r: Repo): RepoIndex? {

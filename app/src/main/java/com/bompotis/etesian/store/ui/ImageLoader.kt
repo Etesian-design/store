@@ -47,11 +47,15 @@ class ImageLoader(context: Context) {
         }
         view.setImageResource(placeholder)
         val job = scope.launch {
-            val bmp = withContext(io) { fetch(url, sizePx, key) }
+            val bmp = withContext(io) { if (url.startsWith("file://")) local(url, key) else fetch(url, sizePx, key) }
             if (bmp != null && view.getTag(R.id.image_url) == url) view.setImageBitmap(bmp)
         }
         view.setTag(R.id.image_job, job)
     }
+
+    /** An icon read from an APK, kept by the Store itself: shown as it is, never fetched or deleted here. */
+    private fun local(url: String, key: String): Bitmap? =
+        BitmapFactory.decodeFile(url.removePrefix("file://").substringBefore('#'))?.also { memory.put(key, it) }
 
     private suspend fun fetch(url: String, sizePx: Int, key: String): Bitmap? = try {
         val f = File(disk, Http.sha256(url.toByteArray()))

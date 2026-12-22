@@ -204,7 +204,9 @@ class AppActivity : Activity() {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             table.addView(r)
         }
-        line(R.string.info_version, "${v.versionName} (${v.versionCode})")
+        // A release that wasn't read yet has only its tag: its number is known once it is fetched.
+        line(R.string.info_version, if (v.versionCode > 0) "${v.versionName} (${v.versionCode})" else v.versionName)
+        line(R.string.info_source, app.github?.let { "github.com/$it" })
         line(R.string.info_size, Ui.formatSize(v.size))
         line(R.string.info_license, app.license)
         if (app.lastUpdated > 0) {

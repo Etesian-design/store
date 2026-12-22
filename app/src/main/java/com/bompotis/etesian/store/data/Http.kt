@@ -11,7 +11,9 @@ object Http {
     private const val USER_AGENT = "EtesianStore/1.0"
 
     private fun open(url: String): HttpURLConnection {
-        if (!url.startsWith("https://")) throw IOException("Refusing non-HTTPS URL $url")
+        if (!url.startsWith("https://") && !com.bompotis.etesian.store.data.github.TestHook.allows(url)) {
+            throw IOException("Refusing non-HTTPS URL $url")
+        }
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 30_000

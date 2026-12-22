@@ -1,8 +1,12 @@
 # Etesian Store
 
-An open-source app store for Android, in a look inspired by the Nokia N9. It installs and updates apps from
-F-Droid-format repositories: F-Droid is built in, and you can add others (IzzyOnDroid, Guardian Project, your own) in
-Settings.
+An open-source app store for Android, in a look inspired by the Nokia N9. It installs and updates apps from two kinds
+of sources:
+
+- **GitHub repositories.** Add an app's repository in Settings (`owner/name`, or its github.com address) and Store
+  installs its newest release and keeps it up to date. Etesian's own apps are there from the start.
+- **F-Droid-format repositories.** F-Droid is built in, and you can add others (IzzyOnDroid, Guardian Project, your
+  own) in Settings.
 
 It is the store of the [Etesian](https://github.com/Etesian-design) ROM, and it also installs on any phone with
 Android 12 or later.
@@ -23,8 +27,29 @@ and open it. Each release lists the APK's SHA-256.
 On other phones Android first asks you, once, to allow Store to install apps. Store takes you to that setting; switch
 it on, come back and install. If you leave Store while an app downloads, the confirmation waits in a notification.
 
-Every download is checked before it is installed: a repository's catalogue must be signed with that repository's key,
-and each APK must match the SHA-256 the catalogue gives. Only HTTPS addresses are accepted.
+Every download is checked before it is installed. Only HTTPS addresses are accepted.
+
+- **F-Droid-format repositories:** the catalogue must be signed with the repository's key, and each APK must match the
+  SHA-256 the catalogue gives.
+- **GitHub repositories:** Store remembers the key that signed the first release it sees of an app, and refuses a
+  later release signed with another key unless it carries Android's proof of a key rotation. The app then stays at the
+  release before it, and Settings says why. When a release publishes `<apk>.sha256`, the APK must match it. Etesian's
+  own apps must be signed with the Etesian app key.
+
+## GitHub repositories
+
+- Store takes the newest release that has an APK for your phone: one for its processor, else a universal one.
+  Pre-releases only if you switch them on for that repository.
+- An app's name, icon, version and permissions come from the APK itself, so Store downloads it when you add the
+  repository, and when a new release may be an update of an app you have.
+- GitHub answers sixty requests an hour for one network without an account. Store asks once per repository and only
+  whether anything changed, which GitHub doesn't count. If you follow many repositories, a personal access token
+  (no permissions needed) in Settings raises the limit.
+
+## Updating apps by itself
+
+Etesian's apps, Store included, are updated without being asked, on Wi-Fi and while charging. Settings has switches for
+both conditions, for Etesian's apps, and for every other app (off at first).
 
 ## Building
 

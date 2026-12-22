@@ -26,8 +26,13 @@ class StoreApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.bompotis.etesian.store.data.github.Etesian.KEY = getString(R.string.etesian_key_sha256).lowercase()
+        if (debuggable) {
+            com.bompotis.etesian.store.data.github.TestHook.githubBase =
+                getSharedPreferences("debug", MODE_PRIVATE).getString("github_base", "")!!.ifEmpty { null }
+        }
         repo = Repository(this, scope)
-        installer = Installer(this, scope)
+        installer = Installer(this, scope, repo.github)
         images = ImageLoader(this)
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -41,7 +46,11 @@ class StoreApplication : Application() {
         }, // Package broadcasts come from the system; must be exported to be received.
         Context.RECEIVER_EXPORTED)
         repo.start()
+        com.bompotis.etesian.store.install.AutoUpdate.schedule(this)
     }
+
+    /** A debug build: the only kind that takes a test's own GitHub API (TestHook). */
+    val debuggable: Boolean get() = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     companion object {
         fun get(context: Context) = context.applicationContext as StoreApplication

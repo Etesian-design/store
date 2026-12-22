@@ -15,6 +15,9 @@
     <!-- A confirmation the system wants while the Store is not on screen waits in a notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Automatic updates keep their schedule across a restart. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:name=".StoreApplication"
         android:allowBackup="false"
@@ -53,6 +56,11 @@
             android:name=".ui.SettingsActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".install.AutoUpdateService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
             android:name=".install.InstallReceiver"

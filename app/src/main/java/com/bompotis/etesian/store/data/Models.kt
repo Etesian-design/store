@@ -31,12 +31,19 @@ class FdroidApp(
 ) {
     /** The repository it comes from: its icon, screenshots and APK are under this address. */
     var repo: String = Repos.FDROID
+    /** "owner/name" when it comes from a GitHub repository's releases; its files then carry whole addresses. */
+    var github: String? = null
+    /** One of Etesian's own apps. */
+    var etesian: Boolean = false
     fun file(path: String) = repo + path
 }
 
 class Category(val id: String, val name: String)
 
 class RepoIndex(val timestamp: Long, val apps: Map<String, FdroidApp>, categoryList: List<Category>) {
+    /** Etesian's own apps, and the ones from GitHub repositories the user added, by name. */
+    val etesian: List<FdroidApp> = apps.values.filter { it.etesian }.sortedBy { it.name.lowercase() }
+    val fromGithub: List<FdroidApp> = apps.values.filter { it.github != null && !it.etesian }.sortedBy { it.name.lowercase() }
     val byUpdated: List<FdroidApp> = apps.values.sortedByDescending { it.lastUpdated }
     val byAdded: List<FdroidApp> = apps.values.sortedByDescending { it.added }
     val categoryCounts: Map<String, Int> =
