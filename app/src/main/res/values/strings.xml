@@ -36,4 +36,9 @@
     <string name="permissions">Permissions</string>
     <string name="no_permissions">No special permissions</string>
     <string name="signer_mismatch">The installed copy is signed with a different key; F-Droid updates can\'t be applied.</string>
+    <string name="confirm_channel">Installs waiting for you</string>
+    <string name="confirm_title">Install %1$s?</string>
+    <string name="confirm_text">Tap to confirm</string>
+    <string name="confirm_needs_store_open">keep Store open until it is installed, or allow its notifications</string>
+    <string name="allow_installs_first">Allow Store to install apps, then come back and install</string>
 </resources>

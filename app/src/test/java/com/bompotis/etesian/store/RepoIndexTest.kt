@@ -1,0 +1,37 @@
+package com.bompotis.etesian.store
+
+import com.bompotis.etesian.store.data.Category
+import com.bompotis.etesian.store.data.FdroidApp
+import com.bompotis.etesian.store.data.RepoIndex
+import com.bompotis.etesian.store.data.Version
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RepoIndexTest {
+    private fun app(pkg: String, name: String, summary: String = "", cats: List<String> = emptyList(), updated: Long = 0) =
+        FdroidApp(pkg, name, summary, "", null, null, null, null, cats, emptyList(), 0, updated,
+            Version("1", 1, "/a.apk", "", 0, 31, emptyList(), emptyList(), 0))
+
+    private val index = RepoIndex(
+        1,
+        listOf(
+            app("org.a.maps", "Maps", "Offline maps", listOf("Navigation"), 3),
+            app("org.b.mapsplus", "Maps Plus", "More maps", listOf("Navigation"), 5),
+            app("org.c.notes", "Notes", "Notes with maps of ideas", listOf("Writing"), 4),
+            app("org.maps.tool", "Compass", "Finds north", listOf("Unlisted"), 1),
+        ).associateBy { it.packageName },
+        listOf(Category("Navigation", "Navigation"), Category("Writing", "Writing")),
+    )
+
+    @Test fun searchRanksExactNameThenPrefixThenSummaryThenPackage() =
+        assertEquals(listOf("Maps", "Maps Plus", "Notes", "Compass"), index.search(" maps ").map { it.name })
+
+    @Test fun emptySearchFindsNothing() = assertTrue(index.search("  ").isEmpty())
+
+    @Test fun categoriesIncludeOnesTheRepoDidNotName() =
+        assertEquals(listOf("Navigation", "Unlisted", "Writing"), index.categories.map { it.id })
+
+    @Test fun aCategoryListsNewestFirst() =
+        assertEquals(listOf("Maps Plus", "Maps"), index.inCategory("Navigation").map { it.name })
+}

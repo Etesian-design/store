@@ -109,7 +109,7 @@ class MainActivity : Activity() {
             setText(R.string.update_all)
             setBackgroundResource(R.drawable.btn_blue)
             visibility = View.GONE
-            setOnClickListener { updates.forEach { app.installer.install(it) } }
+            setOnClickListener { if (AppActions.allowedToInstall(this@MainActivity)) updates.forEach { app.installer.install(it) } }
         }
         root.addView(updateAll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.END
