@@ -1,0 +1,48 @@
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        // Etesian's shared UI libraries (github.com/Etesian-design/android-ui). GitHub Packages wants a token even for
+        // public packages: GITHUB_PACKAGES_TOKEN (classic, read:packages), or a workflow's own GITHUB_TOKEN.
+        maven {
+            url = uri("https://maven.pkg.github.com/Etesian-design/android-ui")
+            credentials {
+                username = System.getenv("GITHUB_ACTOR") ?: "token"
+                password = System.getenv("GITHUB_PACKAGES_TOKEN") ?: System.getenv("GITHUB_TOKEN")
+            }
+            content { includeGroup("com.bompotis.etesian") }
+        }
+    }
+}
+
+rootProject.name = "Etesian Store"
+include(":app")
+
+// Working on the libraries too: with a checkout of android-ui beside this one (or -PuiDir=...), its sources are built
+// in place of the published packages. Without one, the published version in gradle/libs.versions.toml is used.
+val uiDir = file(providers.gradleProperty("uiDir").orNull ?: "../etesian-android-ui")
+if (providers.gradleProperty("publishedUi").orNull == null && File(uiDir, "settings.gradle.kts").exists()) {
+    includeBuild(uiDir) {
+        dependencySubstitution {
+            substitute(module("com.bompotis.etesian:ui-toolbar")).using(project(":toolbar"))
+            substitute(module("com.bompotis.etesian:ui-fastscroll")).using(project(":fastscroll"))
+        }
+    }
+}
