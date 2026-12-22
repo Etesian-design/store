@@ -77,10 +77,10 @@ jobs:
           "$BT/apksigner" verify "$A"
           # Every Etesian app must carry the app key, or the apps stop trusting each other and updates are refused.
           # The signer is printed (it is public, in every APK) so a failed check says what it found.
-          "$BT/apksigner" verify --print-certs "$A" | grep "^Signer #1 certificate \(DN\|SHA-256\)" | tee "$RUNNER_TEMP/signer.txt"
+          "$BT/apksigner" verify --print-certs "$A" | grep -v "^WARNING" | tee "$RUNNER_TEMP/signer.txt"
           grep -q "certificate DN: .*CN=Etesian\(,\|$\)" "$RUNNER_TEMP/signer.txt" || { echo "::error::the signer is not the Etesian app key (CN=Etesian)"; exit 1; }
           # and the key the Store was built to expect is the one that signed it
-          grep -q "SHA-256 digest: $KEY$" "$RUNNER_TEMP/signer.txt" || { echo "::error::the Store was built to expect key $KEY, another signed it"; exit 1; }
+          grep -q "certificate SHA-256 digest: $KEY$" "$RUNNER_TEMP/signer.txt" || { echo "::error::the Store was built to expect key $KEY, another signed it"; exit 1; }
           (cd release && sha256sum "$(basename "$A")" > "$(basename "$A").sha256")
       - name: Release
         id: semrel
