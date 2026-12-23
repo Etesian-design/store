@@ -26,6 +26,10 @@ object Etesian {
             "Your day on one page: news, cards, search and an assistant",
             setOf("202f323494f14538531f1675ece38c900a9d8e7902bca381c20f7847d8bf7804"),
         ),
+        App(
+            "Etesian-design/launcher", "com.bompotis.etesian.launcher", "Launcher",
+            "A home screen in the style of the Nokia N9: views you order, widgets, gestures",
+        ),
         App("Etesian-design/store", "com.bompotis.etesian.store", "Store", "Apps from F-Droid and from GitHub repositories"),
     )
 
