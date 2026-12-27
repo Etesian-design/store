@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Build
 import android.util.Log
 import com.bompotis.etesian.store.data.FdroidApp
@@ -62,6 +61,8 @@ class GithubSource(
         private const val KEY_TOKEN = "token"
         private const val KEEP_APK_MS = 3L * 24 * 60 * 60 * 1000
         const val CATEGORY = "Etesian"
+        /** An icon's file. Until 0.1.0 it was ".png", cut to the phone's shape: our own apps don't use those any more. */
+        private const val SQUARE = "-square.png"
     }
 
     private val prefs = context.getSharedPreferences("github", Context.MODE_PRIVATE)
@@ -104,7 +105,7 @@ class GithubSource(
         saveAdded(added().filterNot { it.repo.equals(repo, ignoreCase = true) })
         states.remove(key(repo))
         File(dir, key(repo) + ".json").delete()
-        File(dir, key(repo) + ".png").delete()
+        for (png in listOf(SQUARE, ".png")) File(dir, key(repo) + png).delete()
     }
 
     fun setPrereleases(repo: String, on: Boolean) {
@@ -317,12 +318,8 @@ class GithubSource(
             ai.publicSourceDir = f.path
             s.label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrNull() ?: s.label
             runCatching {
-                val d = pm.getApplicationIcon(ai)
-                val px = 192
-                val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-                d.setBounds(0, 0, px, px)
-                d.draw(Canvas(bmp))
-                val icon = File(dir, key(e.repo) + ".png")
+                val bmp = ImageLoader.square(pm.getApplicationIcon(ai), 192)
+                val icon = File(dir, key(e.repo) + SQUARE)
                 icon.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 // The release in the name: the picture cache keeps one per address.
                 s.icon = "file://" + icon.path + "#" + p.apk.id
@@ -378,7 +375,7 @@ class GithubSource(
             author = e.repo.substringBefore('/'),
             license = null,
             webSite = "https://github.com/${e.repo}",
-            icon = s.icon ?: e.etesian?.let { ImageLoader.OWN + it.icon },
+            icon = s.icon?.takeIf { e.etesian == null || SQUARE in it } ?: e.etesian?.let { ImageLoader.OWN + it.icon },
             categories = if (e.etesian != null) listOf(CATEGORY) else emptyList(),
             screenshots = emptyList(),
             added = p.release.published,

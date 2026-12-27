@@ -55,6 +55,22 @@ class RepoIndex(val timestamp: Long, val apps: Map<String, FdroidApp>, categoryL
             .sortedBy { it.name.lowercase() }
     }
 
+    /** The name of [app]'s first category, for the line under its own. */
+    fun categoryName(app: FdroidApp): String? = app.categories.firstOrNull()?.let { id -> names[id] ?: id }
+    private val names: Map<String, String> by lazy { categories.associate { it.id to it.name } }
+
+    /** An app whose icon stands for a category in the list: the newest there that has one. */
+    val categoryFaces: Map<String, FdroidApp> by lazy {
+        val faces = HashMap<String, FdroidApp>()
+        val used = HashSet<String>()
+        for (c in categories) {
+            val a = byUpdated.firstOrNull { c.id in it.categories && it.icon != null && it.packageName !in used } ?: continue
+            used += a.packageName
+            faces[c.id] = a
+        }
+        faces
+    }
+
     fun inCategory(id: String) = byUpdated.filter { id in it.categories }
 
     fun search(query: String): List<FdroidApp> {

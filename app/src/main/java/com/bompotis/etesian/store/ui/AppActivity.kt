@@ -18,10 +18,11 @@ import com.bompotis.etesian.store.ChangeBus
 import com.bompotis.etesian.store.R
 import com.bompotis.etesian.store.StoreApplication
 import com.bompotis.etesian.store.data.FdroidApp
+import com.bompotis.etesian.store.ui.Ui.oneLine
 import java.text.DateFormat
 import java.util.Date
 
-/** Application page: icon, name, author, actions, screenshots, description, details. */
+/** An app's page: what it is, its button, its pictures, then About, Details and Permissions under their bands. */
 class AppActivity : Activity() {
     companion object {
         private const val EXTRA_PKG = "pkg"
@@ -49,13 +50,12 @@ class AppActivity : Activity() {
             ?: intent.data?.getQueryParameter("id")
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Ui.WINDOW)
+            setBackgroundColor(Ui.PAGE)
         }
         header = Ui.Header(this, getString(R.string.app_name))
         root.addView(header.view)
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Ui.LIST)
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -63,9 +63,10 @@ class AppActivity : Activity() {
             addView(content)
         }
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val toolbar = Ui.Toolbar(this, root)
         // The window's decor view exists only after setContentView.
         setContentView(root)
-        Ui.setupWindow(this, root, header.view, scroll)
+        Ui.setupWindow(this, root, header.view, toolbar, scroll)
     }
 
     override fun onStart() {
@@ -104,14 +105,13 @@ class AppActivity : Activity() {
         header.title.text = app.name
         buildTop(app)
         buildScreenshots(app)
-        section(app.summary.takeIf { it.isNotBlank() }?.let { s ->
-            Ui.text(this, 16f).apply { text = s }
-        })
-        if (app.description.isNotBlank()) {
-            section(Ui.text(this, 15f).apply {
+        if (app.summary.isNotBlank() || app.description.isNotBlank()) {
+            content.addView(Ui.band(this, getString(R.string.about)))
+            if (app.summary.isNotBlank()) section(Ui.text(this, 16f, face = Ui.bold).apply { text = app.summary })
+            if (app.description.isNotBlank()) section(Ui.text(this, 16f).apply {
                 text = Html.fromHtml(app.description, Html.FROM_HTML_MODE_COMPACT).trim()
                 movementMethod = LinkMovementMethod.getInstance()
-                setLinkTextColor(Ui.BLUE)
+                setLinkTextColor(Ui.LINK)
                 setLineSpacing(0f, 1.15f)
             })
         }
@@ -120,55 +120,50 @@ class AppActivity : Activity() {
         updateButtons()
     }
 
-    private fun section(view: View?) {
-        view ?: return
-        view.setPadding(d(16), d(14), d(16), d(14))
+    private fun section(view: View) {
+        view.setPadding(d(Ui.SIDE + 2), d(10), d(Ui.SIDE + 2), d(12))
         content.addView(view)
-        content.addView(Ui.separator(this))
     }
 
     private fun buildTop(app: FdroidApp) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(d(Ui.SIDE), d(14), d(Ui.SIDE), d(4))
         }
-        val iconPx = d(96)
+        val iconPx = d(84)
         val icon = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         Ui.squircle(icon)
         row.addView(icon, LinearLayout.LayoutParams(iconPx, iconPx))
-        store.images.load(icon, app.icon?.let { app.file(it) }, iconPx)
+        store.images.load(icon, app.icon?.let { app.file(it) }, iconPx, icon = true)
 
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(d(16), 0, 0, 0)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun line(s: String?, face: android.graphics.Typeface = Ui.regular, color: Int = Ui.SECONDARY) {
+            if (!s.isNullOrBlank()) col.addView(Ui.text(this, 16f, color, face).oneLine().apply { text = s })
         }
-        col.addView(Ui.text(this, 26f, Ui.TEXT, Ui.light).apply { text = app.name })
-        app.author?.takeIf { it.isNotBlank() }?.let { a ->
-            col.addView(Ui.text(this, 14f, Ui.SECONDARY).apply { text = a })
-        }
-        val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, d(10), 0, 0)
-        }
+        line(app.author ?: app.name, Ui.bold, Ui.TEXT)
+        line(store.repo.index?.categoryName(app))
+        line(listOfNotNull(app.suggested.versionName.takeIf { it.isNotBlank() }, app.suggested.size.takeIf { it > 0 }?.let(Ui::formatSize)).joinToString(" · "))
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = d(14) })
+        content.addView(row)
+
         val action = Ui.button(this).apply { setOnClickListener { AppActions.perform(this@AppActivity, app) } }
-        val uninstall = Ui.button(this).apply {
+        val uninstall = Ui.button(this, Ui.Kind.NEUTRAL).apply {
             setText(R.string.action_uninstall)
-            setBackgroundResource(R.drawable.btn_red)
             setOnClickListener { store.installer.uninstall(app.packageName, app.name) }
         }
-        buttons.addView(action)
-        buttons.addView(uninstall, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { marginStart = d(8) })
-        col.addView(buttons)
-        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        section(row)
+        content.addView(LinearLayout(this).apply {
+            setPadding(d(Ui.SIDE), d(10), d(Ui.SIDE), d(16))
+            addView(action, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(uninstall, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = d(Ui.SIDE) })
+        })
         actionButton = action
         uninstallButton = uninstall
     }
 
     private fun buildScreenshots(app: FdroidApp) {
         if (app.screenshots.isEmpty()) return
+        content.addView(Ui.band(this, getString(R.string.screenshots)))
         val h = d(260)
         val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for (s in app.screenshots) {
@@ -176,7 +171,6 @@ class AppActivity : Activity() {
                 adjustViewBounds = true
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
-            Ui.rounded(iv, 0.04f)
             strip.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, h).apply {
                 marginEnd = d(8)
             })
@@ -190,6 +184,7 @@ class AppActivity : Activity() {
     }
 
     private fun buildInfo(app: FdroidApp) {
+        content.addView(Ui.band(this, getString(R.string.details)))
         val v = app.suggested
         val table = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun line(label: Int, value: String?) {
@@ -198,9 +193,9 @@ class AppActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, d(3), 0, d(3))
             }
-            r.addView(Ui.text(this, 14f, Ui.SECONDARY).apply { setText(label) },
-                LinearLayout.LayoutParams(d(110), ViewGroup.LayoutParams.WRAP_CONTENT))
-            r.addView(Ui.text(this, 14f).apply { text = value; setTextIsSelectable(true) },
+            r.addView(Ui.text(this, 15f, Ui.SECONDARY).apply { setText(label) },
+                LinearLayout.LayoutParams(d(104), ViewGroup.LayoutParams.WRAP_CONTENT))
+            r.addView(Ui.text(this, 15f).apply { text = value; setTextIsSelectable(true) },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             table.addView(r)
         }
@@ -215,7 +210,7 @@ class AppActivity : Activity() {
         line(R.string.info_package, app.packageName)
         val info = AppActions.installedInfo(this, app.packageName)
         if (info != null && !AppActions.signerMatches(info, app)) {
-            table.addView(Ui.text(this, 14f, 0xFFD42D2A.toInt()).apply {
+            table.addView(Ui.text(this, 15f, Ui.RED).apply {
                 setText(R.string.signer_mismatch)
                 setPadding(0, d(8), 0, 0)
             })
@@ -224,15 +219,12 @@ class AppActivity : Activity() {
     }
 
     private fun buildPermissions(app: FdroidApp) {
+        content.addView(Ui.band(this, getString(R.string.permissions)))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.text(this, 14f, Ui.BLUE).apply {
-            setText(R.string.permissions)
-            setPadding(0, 0, 0, d(6))
-        })
         val pm = packageManager
         val perms = app.suggested.permissions
         if (perms.isEmpty()) {
-            col.addView(Ui.text(this, 14f, Ui.SECONDARY).apply { setText(R.string.no_permissions) })
+            col.addView(Ui.text(this, 15f, Ui.SECONDARY).apply { setText(R.string.no_permissions) })
         }
         for (p in perms) {
             val label = try {
@@ -241,8 +233,8 @@ class AppActivity : Activity() {
             } catch (e: Exception) {
                 null
             }
-            col.addView(Ui.text(this, 14f).apply { text = label ?: p })
-            if (label != null) col.addView(Ui.text(this, 12f, Ui.SECONDARY).apply { text = p })
+            col.addView(Ui.text(this, 15f).apply { text = label ?: p })
+            if (label != null) col.addView(Ui.text(this, 13f, Ui.SECONDARY).apply { text = p })
         }
         section(col)
     }

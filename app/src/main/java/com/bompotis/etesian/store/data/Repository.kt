@@ -56,6 +56,9 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         get() = prefs.getBoolean(KEY_WIFI_ONLY, false)
         set(v) { prefs.edit().putBoolean(KEY_WIFI_ONLY, v).apply() }
 
+    /** When the repositories were last read, 0 for never. */
+    val lastRead: Long get() = prefs.getLong(KEY_LAST_CHECK, 0)
+
     private fun dir(r: Repo) = File(context.filesDir, r.folder).apply { mkdirs() }
 
     fun start(): Job = scope.launch {
@@ -84,7 +87,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
                 val ctx = coroutineContext
                 githubFailed = github.refresh(mayDownload = true, cancelled = { !ctx.isActive })
                 merge()
-                error = if (githubFailed.isEmpty()) null else "Couldn't read " + githubFailed.joinToString()
+                error = if (githubFailed.isEmpty()) null else githubFailed.joinToString()
             } finally {
                 busy = false
                 ChangeBus.post(ChangeBus.INDEX)
@@ -146,7 +149,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
                 }
                 failed += githubFailed
                 merge()
-                if (failed.isNotEmpty()) error = "Couldn't read " + failed.joinToString()
+                if (failed.isNotEmpty()) error = failed.joinToString()
                 if (due) prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
             } finally {
                 busy = false

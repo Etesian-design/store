@@ -6,11 +6,8 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
-import android.widget.TextView
 import com.bompotis.etesian.store.ChangeBus
 import com.bompotis.etesian.store.R
 import com.bompotis.etesian.store.StoreApplication
@@ -30,6 +27,7 @@ class SettingsActivity : Activity() {
     private companion object {
         const val ADD_GITHUB = "Add a GitHub repository"
         const val TOKEN = "GitHub token"
+        const val RULE = "rule"
     }
 
     private lateinit var content: LinearLayout
@@ -40,15 +38,15 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.WINDOW) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.PAGE) }
         val header = Ui.Header(this, getString(R.string.settings))
-        header.action(getString(R.string.refresh)) { store.repo.refresh(force = true) }
         root.addView(header.view)
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, Ui.dp(this@SettingsActivity, 24)) }
         val scroll = ScrollView(this).apply { addView(content); clipToPadding = false }
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val toolbar = Ui.Toolbar(this, root)
         setContentView(root)
-        Ui.setupWindow(this, root, header.view, scroll)
+        Ui.setupWindow(this, root, header.view, toolbar, scroll)
     }
 
     override fun onStart() { super.onStart(); ChangeBus.add(listener); build() }
@@ -82,13 +80,13 @@ class SettingsActivity : Activity() {
         autoRow("Only while charging", null, auto.chargingOnly) { auto.chargingOnly = it }
 
         section("Looking for new apps")
-        val days = store.repo.intervalDays
-        listOf(1 to "Every day", 7 to "Every week", 0 to "Only when I tap Refresh").forEach { (n, label) ->
-            row(label, null, end = if (n == days) tick() else null) { store.repo.intervalDays = n; build() }
-        }
-        row("Only on Wi-Fi", "On mobile data it waits; Refresh still works", end = switch(store.repo.wifiOnly, "Only on Wi-Fi") {
-            store.repo.wifiOnly = it
-        }) {}
+        val every = listOf(1, 7, 0)
+        content.addView(Ui.Segments(this, listOf("Every day", "Every week", "When asked"), every.indexOf(store.repo.intervalDays).coerceAtLeast(0)) {
+            store.repo.intervalDays = every[it]
+        }.view, LinearLayout.LayoutParams(-1, -2).apply { setMargins(d(Ui.SIDE), d(Ui.SIDE), d(Ui.SIDE), d(4)) })
+        row("Look now", null) { store.repo.refresh(force = true) }
+        val wifi = switch(store.repo.wifiOnly, "Only on Wi-Fi") { store.repo.wifiOnly = it }
+        row("Only on Wi-Fi", "On mobile data it waits; Look now still works", end = wifi) { wifi.toggle() }
         if (store.repo.busy) content.addView(note("Reading the repositories…"))
         store.repo.error?.let { content.addView(note(it)) }
     }
@@ -106,18 +104,17 @@ class SettingsActivity : Activity() {
         if (open != r.address) return
         // Its actions open under it, as the Store's buttons (a tap on the row again closes them).
         val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setBackgroundColor(Ui.LIST); setPadding(d(16), d(4), d(12), d(10))
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(d(16), d(4), d(12), d(10))
         }
-        fun action(label: String, red: Boolean = false, go: () -> Unit) = bar.addView(Ui.button(this).apply {
+        fun action(label: String, red: Boolean = false, go: () -> Unit) = bar.addView(Ui.button(this, if (red) Ui.Kind.NEGATIVE else Ui.Kind.NEUTRAL).apply {
             text = label; contentDescription = label
-            setBackgroundResource(if (red) R.drawable.btn_red else R.drawable.btn_grey)
             setOnClickListener { go(); build() }
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = d(8) })
         if (i > 0) action("Move up") { Repos.save(this, all.toMutableList().apply { add(i - 1, removeAt(i)) }); open = null; store.repo.reload() }
         if (r.address != Repos.FDROID) action("Remove", red = true) { Repos.save(this, all - r); open = null; store.repo.reload() }
         content.addView(bar)
         if (r.fingerprint.isNotEmpty()) content.addView(note("Signing key " + r.fingerprint.chunked(4).joinToString(" ")).apply {
-            setBackgroundColor(Ui.LIST); setTextIsSelectable(true)
+            setTextIsSelectable(true)
         })
         content.addView(Ui.separator(this))
     }
@@ -140,42 +137,38 @@ class SettingsActivity : Activity() {
         if (open != id) return
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setBackgroundColor(Ui.LIST); setPadding(d(16), d(4), d(12), d(10))
+            setPadding(d(16), d(4), d(12), d(10))
         }
         bar.addView(Ui.text(this, 14f, Ui.SECONDARY).apply { text = "Pre-releases too" }, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(switch(e.prereleases, "Pre-releases too: " + e.repo) { github.setPrereleases(e.repo, it); store.repo.reloadGithub() })
-        if (e.etesian == null) bar.addView(Ui.button(this).apply {
+        if (e.etesian == null) bar.addView(Ui.button(this, Ui.Kind.NEGATIVE).apply {
             text = "Remove"; contentDescription = "Remove " + e.repo
-            setBackgroundResource(R.drawable.btn_red)
             setOnClickListener { github.remove(e.repo); open = null; store.repo.reloadGithub(); build() }
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = d(12) })
         content.addView(bar)
         content.addView(Ui.separator(this))
     }
 
-    private fun field(hint: String, uri: Boolean = true) = EditText(this).apply {
-        this.hint = hint; setSingleLine(); setTextColor(Ui.TEXT); setHintTextColor(Ui.SECONDARY)
-        setBackgroundResource(R.drawable.search_bg); setPadding(d(12), d(10), d(12), d(10))
-        inputType = InputType.TYPE_CLASS_TEXT or
+    private fun field(hint: String, uri: Boolean = true) = Ui.Field(this, hint).apply {
+        input.inputType = InputType.TYPE_CLASS_TEXT or
             (if (uri) InputType.TYPE_TEXT_VARIATION_URI else InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        contentDescription = hint
     }
 
     /** A one-field form in place of the row called [title]; [save] returns what is wrong, or null when it is done. */
     private fun form(title: String, hint: String, value: String, button: String, uri: Boolean, save: (String) -> String?) {
-        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), d(8), d(16), d(12)); setBackgroundColor(Ui.LIST) }
-        val input = field(hint, uri).apply { setText(value) }
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), d(8), d(16), d(12)) }
+        val input = field(hint, uri).apply { input.setText(value) }
         val msg = Ui.text(this, 13f, Ui.SECONDARY)
         val ok = Ui.button(this).apply {
             text = button; contentDescription = button
-            setOnClickListener { save(input.text.toString())?.let { msg.text = it } ?: build() }
+            setOnClickListener { save(input.input.text.toString())?.let { msg.text = it } ?: build() }
         }
-        form.addView(input, LinearLayout.LayoutParams(-1, -2))
+        form.addView(input.view, LinearLayout.LayoutParams(-1, -2))
         form.addView(msg, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(6) })
         form.addView(ok, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; topMargin = d(8) })
         val at = (0 until content.childCount).firstOrNull { (content.getChildAt(it).contentDescription ?: "") == title } ?: return
         content.removeViewAt(at); content.addView(form, at)
-        input.requestFocus()
+        input.input.requestFocus()
     }
 
     private fun githubForm() = form(ADD_GITHUB, "owner/name, or its github.com address", "", "Add", uri = true) { typed ->
@@ -195,19 +188,14 @@ class SettingsActivity : Activity() {
 
     /** The form for a new repository, in place of its row. */
     private fun addForm() {
-        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), d(8), d(16), d(12)); setBackgroundColor(Ui.LIST) }
-        fun field(hint: String) = EditText(this).apply {
-            this.hint = hint; setSingleLine(); setTextColor(Ui.TEXT); setHintTextColor(Ui.SECONDARY)
-            setBackgroundResource(R.drawable.search_bg); setPadding(d(12), d(10), d(12), d(10))
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; contentDescription = hint
-        }
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), d(8), d(16), d(12)) }
         val address = field("Address, e.g. https://example.org/fdroid/repo")
         val fp = field("Fingerprint (optional)")
         val msg = Ui.text(this, 13f, Ui.SECONDARY)
         val add = Ui.button(this).apply {
             text = "Add"; contentDescription = "Add"
             setOnClickListener {
-                val parsed = Repos.fromInput(address.text.toString(), fp.text.toString())
+                val parsed = Repos.fromInput(address.input.text.toString(), fp.input.text.toString())
                 val all = Repos.list(this@SettingsActivity)
                 when {
                     parsed == null -> msg.text = "That isn't a repository address (or the fingerprint isn't 64 letters and digits)."
@@ -220,41 +208,39 @@ class SettingsActivity : Activity() {
                 }
             }
         }
-        form.addView(address, LinearLayout.LayoutParams(-1, -2))
-        form.addView(fp, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(8) })
+        form.addView(address.view, LinearLayout.LayoutParams(-1, -2))
+        form.addView(fp.view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(8) })
         form.addView(msg, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(6) })
         form.addView(add, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; topMargin = d(8) })
         // Replaces the "Add a repository" row.
         val at = (0 until content.childCount).firstOrNull { (content.getChildAt(it).contentDescription ?: "") == "Add a repository" } ?: return
         content.removeViewAt(at); content.addView(form, at)
-        address.requestFocus()
+        address.input.requestFocus()
     }
 
-    private fun section(t: String) = content.addView(Ui.text(this, 14f, Ui.BLUE).apply {
-        text = t; setPadding(d(16), d(18), d(16), d(6))
-    })
-
-    private fun note(t: String) = Ui.text(this, 13f, Ui.SECONDARY).apply { text = t; setPadding(d(16), d(8), d(16), d(8)) }
-
-    private fun tick() = Ui.text(this, 20f, Ui.BLUE).apply { text = "✓"; contentDescription = "Chosen" }
-
-    private fun switch(on: Boolean, label: String, set: (Boolean) -> Unit) = Switch(this).apply {
-        isChecked = on; contentDescription = label; setOnCheckedChangeListener { _, v -> set(v) }
+    private fun section(t: String) {
+        // No line between the last row of a part and the next part's band.
+        content.getChildAt(content.childCount - 1)?.takeIf { it.tag == RULE }?.let(content::removeView)
+        content.addView(Ui.band(this, t))
     }
+
+    private fun note(t: String) = Ui.text(this, 14f, Ui.SECONDARY).apply { text = t; setPadding(d(Ui.SIDE + 2), d(8), d(Ui.SIDE + 2), d(8)) }
+
+    private fun switch(on: Boolean, label: String, set: (Boolean) -> Unit) = Ui.switch(this, on, label, set)
 
     private fun row(title: String, sub: String?, end: View? = null, tap: () -> Unit) {
         content.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.row_bg); minimumHeight = d(60); setPadding(d(16), d(8), d(16), d(8))
+            setBackgroundResource(R.drawable.row_bg); minimumHeight = d(58); setPadding(d(Ui.SIDE + 2), d(8), d(Ui.SIDE), d(8))
             contentDescription = title
             setOnClickListener { tap() }
             addView(LinearLayout(this@SettingsActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(Ui.text(this@SettingsActivity, 17f).apply { text = title })
-                if (!sub.isNullOrEmpty()) addView(Ui.text(this@SettingsActivity, 13f, Ui.SECONDARY).apply { text = sub })
+                addView(Ui.text(this@SettingsActivity, 18f, face = Ui.bold).apply { text = title })
+                if (!sub.isNullOrEmpty()) addView(Ui.text(this@SettingsActivity, 14f, Ui.SECONDARY).apply { text = sub })
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            end?.let { addView(it) }
+            end?.let { addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = d(10) }) }
         })
-        content.addView(Ui.separator(this))
+        content.addView(Ui.separator(this).apply { tag = RULE })
     }
 }

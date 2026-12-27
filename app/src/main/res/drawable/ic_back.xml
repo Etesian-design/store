@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The arrow of the Etesian toolbar's own Back (etesian-android-ui, EtesianToolbarView), for the same bar without it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M13.44,24L22.94,15.55V20.83H34.56V27.17H22.94V32.45Z" />
+</vector>

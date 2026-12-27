@@ -80,42 +80,40 @@ object AppActions {
             if (action(ctx, a, info) == Action.UPDATE) a else null
         }.sortedBy { it.name.lowercase() }
 
+    /** What a list says about [app] at its row's end (the N9's Store had the price there), and in which colour. */
+    fun note(ctx: Context, app: FdroidApp): Pair<String, Int>? {
+        StoreApplication.get(ctx).installer.state(app.packageName)?.let { return progress(ctx, it) to Ui.TEXT }
+        val info = installedInfo(ctx, app.packageName) ?: return null
+        return if (action(ctx, app, info) == Action.UPDATE) ctx.getString(R.string.state_update) to Ui.LINK
+        else ctx.getString(R.string.state_installed) to Ui.SECONDARY
+    }
+
+    private fun progress(ctx: Context, state: Installer.State): String = when (state) {
+        is Installer.State.Queued -> ctx.getString(R.string.action_waiting)
+        is Installer.State.Downloading ->
+            if (state.percent >= 0) "${state.percent}%" else ctx.getString(R.string.action_downloading)
+        is Installer.State.Installing -> ctx.getString(R.string.action_installing)
+        is Installer.State.Uninstalling -> ctx.getString(R.string.action_uninstall)
+    }
+
     /** Styles [button] for [app]'s current action or install progress. */
     fun bind(button: TextView, app: FdroidApp) {
         val ctx = button.context
         val state = StoreApplication.get(ctx).installer.state(app.packageName)
-        if (state != null) {
-            button.setBackgroundResource(R.drawable.btn_grey)
-            button.text = when (state) {
-                is Installer.State.Queued -> ctx.getString(R.string.action_waiting)
-                is Installer.State.Downloading ->
-                    if (state.percent >= 0) "${state.percent}%" else ctx.getString(R.string.action_downloading)
-                is Installer.State.Installing -> ctx.getString(R.string.action_installing)
-                is Installer.State.Uninstalling -> ctx.getString(R.string.action_uninstall)
-            }
-            button.isEnabled = state is Installer.State.Queued || state is Installer.State.Downloading
-            return
+        val action = if (state == null) action(ctx, app) else null
+        button.text = when (action) {
+            null -> progress(ctx, state!!)
+            Action.INSTALL -> ctx.getString(R.string.action_install)
+            Action.UPDATE -> ctx.getString(R.string.action_update)
+            Action.OPEN -> ctx.getString(R.string.action_open)
+            Action.INSTALLED -> ctx.getString(R.string.action_installed)
         }
-        button.isEnabled = true
-        when (action(ctx, app)) {
-            Action.INSTALL -> {
-                button.setBackgroundResource(R.drawable.btn_green)
-                button.setText(R.string.action_install)
-            }
-            Action.UPDATE -> {
-                button.setBackgroundResource(R.drawable.btn_blue)
-                button.setText(R.string.action_update)
-            }
-            Action.OPEN -> {
-                button.setBackgroundResource(R.drawable.btn_grey)
-                button.setText(R.string.action_open)
-            }
-            Action.INSTALLED -> {
-                button.setBackgroundResource(R.drawable.btn_grey)
-                button.setText(R.string.action_installed)
-                button.isEnabled = false
-            }
+        Ui.style(button, if (action == Action.INSTALL || action == Action.UPDATE) Ui.Kind.ACCENT else Ui.Kind.NEUTRAL)
+        button.isEnabled = when (action) {
+            null -> state is Installer.State.Queued || state is Installer.State.Downloading
+            else -> action != Action.INSTALLED
         }
+        button.alpha = if (button.isEnabled) 1f else 0.6f
     }
 
     /** Click on the action button: install/update/open, or cancel a pending download. */
