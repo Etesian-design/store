@@ -10,6 +10,7 @@ import android.util.Log
 import com.bompotis.etesian.store.data.FdroidApp
 import com.bompotis.etesian.store.data.Http
 import com.bompotis.etesian.store.data.Version
+import com.bompotis.etesian.store.ui.ImageLoader
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -77,6 +78,8 @@ class GithubSource(
     private fun added(): List<Entry> = runCatching {
         val a = JSONArray(prefs.getString(KEY_REPOS, "[]"))
         (0 until a.length()).map { a.getJSONObject(it) }.map { Entry(it.getString("repo"), null, it.optBoolean("prereleases")) }
+            // added by the user before it joined Etesian's own: it is there once
+            .filter { Etesian.app(it.repo) == null }
     }.getOrDefault(emptyList())
 
     private fun saveAdded(l: List<Entry>) = prefs.edit().putString(
@@ -375,7 +378,7 @@ class GithubSource(
             author = e.repo.substringBefore('/'),
             license = null,
             webSite = "https://github.com/${e.repo}",
-            icon = s.icon,
+            icon = s.icon ?: e.etesian?.let { ImageLoader.OWN + it.icon },
             categories = if (e.etesian != null) listOf(CATEGORY) else emptyList(),
             screenshots = emptyList(),
             added = p.release.published,

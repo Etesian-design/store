@@ -4,7 +4,8 @@ An open-source app store for Android, in a look inspired by the Nokia N9. It ins
 of sources:
 
 - **GitHub repositories.** Add an app's repository in Settings (`owner/name`, or its github.com address) and Store
-  installs its newest release and keeps it up to date. Etesian's own apps are there from the start.
+  installs its newest release and keeps it up to date. Etesian's own apps are there from the start: Launcher, Glance,
+  Messaging, Contacts, Calendar, Feeds and Browser, and the app for Cloud Companion.
 - **F-Droid-format repositories.** F-Droid is built in, and you can add others (IzzyOnDroid, Guardian Project, your
   own) in Settings.
 
@@ -34,7 +35,7 @@ Every download is checked before it is installed. Only HTTPS addresses are accep
 - **GitHub repositories:** Store remembers the key that signed the first release it sees of an app, and refuses a
   later release signed with another key unless it carries Android's proof of a key rotation. The app then stays at the
   release before it, and Settings says why. When a release publishes `<apk>.sha256`, the APK must match it. Etesian's
-  own apps must be signed with the Etesian app key.
+  own apps must be signed with the Etesian app key, and Cloud Companion with its own.
 
 ## GitHub repositories
 

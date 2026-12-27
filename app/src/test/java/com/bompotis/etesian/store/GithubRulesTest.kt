@@ -147,6 +147,32 @@ class GithubRulesTest {
         assertNull(Etesian.app("someone/else"))
     }
 
+    @Test fun anAppWithAKeyOfItsOwnIsHeldToThatOneAlone() {
+        val cloud = Etesian.app("Phorepoc/cloud-companion")!!
+        val etesian = "e".repeat(64)
+        for (built in listOf(etesian, "")) {
+            assertTrue(GithubRules.signer(Etesian.pins(cloud, built), cloud.ownKey!!, emptyList()).accepted)
+            assertFalse(GithubRules.signer(Etesian.pins(cloud, built), etesian, emptyList()).accepted)
+        }
+    }
+
+    @Test fun everyAppOfOursIsListedOnceAndWhole() {
+        assertEquals(Etesian.APPS.size, Etesian.APPS.map { it.repo.lowercase() }.toSet().size)
+        assertEquals(Etesian.APPS.size, Etesian.APPS.map { it.packageName }.toSet().size)
+        for (a in Etesian.APPS) {
+            assertTrue(a.repo, Regex("[\\w.-]+/[\\w.-]+").matches(a.repo) && a.name.isNotBlank() && a.summary.isNotBlank())
+            for (k in a.earlierKeys + setOfNotNull(a.ownKey)) assertTrue(a.repo, Regex("[0-9a-f]{64}").matches(k))
+        }
+    }
+
+    @Test fun theBrowsersApkForThisPhone() {
+        val names = arrayOf("EtesianBrowser-162.0.2-arm64.apk", "EtesianBrowser-162.0.2-arm64.apk.sha256", "EtesianBrowser-162.0.2-x86_64.apk", "EtesianBrowser-162.0.2-x86_64.apk.sha256")
+        fun apk(vararg abis: String) = GithubRules.pick(listOf(release("v162.0.2", 1, *names)), false, abis.toList())?.apk?.name
+        assertEquals("EtesianBrowser-162.0.2-arm64.apk", apk("arm64-v8a", "armeabi-v7a", "armeabi"))
+        assertEquals("EtesianBrowser-162.0.2-x86_64.apk", apk("x86_64", "arm64-v8a"))
+        assertNull(apk("armeabi-v7a", "armeabi"))
+    }
+
     @Test fun anotherCataloguesCopyStaysWithIt() {
         // not installed, or installed from GitHub: GitHub's entry
         assertFalse(GithubRules.otherCatalogueWins(listOf("gh"), listOf("fd"), null))

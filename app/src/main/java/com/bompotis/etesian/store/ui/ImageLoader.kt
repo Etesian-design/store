@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.widget.ImageView
+import androidx.core.graphics.drawable.toBitmap
 import com.bompotis.etesian.store.R
 import com.bompotis.etesian.store.data.Http
 import java.io.File
@@ -19,7 +20,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Icons and screenshots: memory LRU + disk cache in cacheDir, fetched on 4 threads. */
-class ImageLoader(context: Context) {
+class ImageLoader(private val context: Context) {
+    companion object {
+        /** Before the number of one of the Store's own pictures. */
+        const val OWN = "res://"
+    }
+
     private val disk = File(context.cacheDir, "images").apply { mkdirs() }
     private val io = Executors.newFixedThreadPool(4).asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -47,7 +53,12 @@ class ImageLoader(context: Context) {
         }
         view.setImageResource(placeholder)
         val job = scope.launch {
-            val bmp = withContext(io) { if (url.startsWith("file://")) local(url, key) else fetch(url, sizePx, key) }
+            val bmp = withContext(io) { when {
+                    url.startsWith("file://") -> local(url, key)
+                    url.startsWith(OWN) -> own(url, sizePx, key)
+                    else -> fetch(url, sizePx, key)
+                }
+            }
             if (bmp != null && view.getTag(R.id.image_url) == url) view.setImageBitmap(bmp)
         }
         view.setTag(R.id.image_job, job)
@@ -56,6 +67,9 @@ class ImageLoader(context: Context) {
     /** An icon read from an APK, kept by the Store itself: shown as it is, never fetched or deleted here. */
     private fun local(url: String, key: String): Bitmap? =
         BitmapFactory.decodeFile(url.removePrefix("file://").substringBefore('#'))?.also { memory.put(key, it) }
+
+    private fun own(url: String, sizePx: Int, key: String): Bitmap? =
+        context.getDrawable(url.removePrefix(OWN).toInt())?.toBitmap(sizePx, sizePx)?.also { memory.put(key, it) }
 
     private suspend fun fetch(url: String, sizePx: Int, key: String): Bitmap? = try {
         val f = File(disk, Http.sha256(url.toByteArray()))
