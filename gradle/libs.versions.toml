@@ -7,13 +7,14 @@ coroutines = "1.8.1"
 junit = "4.13.2"
 json = "20240303"
 # Etesian's shared UI libraries (github.com/Etesian-design/android-ui)
-etesianUi = "0.2.0"
+etesianUi = "0.3.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerview" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 etesian-ui-toolbar = { group = "com.bompotis.etesian", name = "ui-toolbar", version.ref = "etesianUi" }
+etesian-ui-controls = { group = "com.bompotis.etesian", name = "ui-controls", version.ref = "etesianUi" }
 etesian-ui-fastscroll = { group = "com.bompotis.etesian", name = "ui-fastscroll", version.ref = "etesianUi" }
 json = { group = "org.json", name = "json", version.ref = "json" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

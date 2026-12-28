@@ -26,6 +26,7 @@ class StoreApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.bompotis.etesian.controls.EtesianControls.install(this, 0xFF1885DE.toInt())
         com.bompotis.etesian.store.data.github.Etesian.KEY = getString(R.string.etesian_key_sha256).lowercase()
         if (debuggable) {
             com.bompotis.etesian.store.data.github.TestHook.githubBase =

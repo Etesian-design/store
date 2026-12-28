@@ -48,6 +48,7 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.etesian.ui.toolbar)
+    implementation(libs.etesian.ui.controls)
     implementation(libs.etesian.ui.fastscroll)
     testImplementation(libs.junit)
     // The real org.json for unit tests: android.jar's is only stubs there.
