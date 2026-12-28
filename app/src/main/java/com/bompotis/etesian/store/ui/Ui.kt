@@ -211,13 +211,23 @@ object Ui {
         }
     }
 
-    class Tab(val id: String, val icon: Int, val label: String)
+    private class Tab(val id: String, val icon: Int, val label: Int)
 
     /**
-     * The N9 toolbar: Etesian's own where the phone has it, else the same bar at the bottom of [root]. Either the
-     * views as [tabs], or Back on its own (a page never has both: the design guide's Patterns).
+     * The toolbar of the N9's Store, the same on every page: Back, then the four views as plain links. On a view its
+     * own link is lit and Back is greyed; on any other page ([chosen] -1) none is lit and Back works.
+     * It is Etesian's own bar where the phone has it, else the same bar at the bottom of [root].
      */
-    class Toolbar(private val activity: Activity, root: LinearLayout, private val tabs: List<Tab> = emptyList(), private val choose: (Int) -> Unit = {}) {
+    class Toolbar(
+        private val activity: Activity, root: LinearLayout, chosen: Int = -1,
+        private val choose: (Int) -> Unit = { MainActivity.open(activity, it) },
+    ) {
+        private val tabs = listOf(
+            Tab("home", R.drawable.ic_home, R.string.tab_home),
+            Tab("categories", R.drawable.ic_list, R.string.tab_categories),
+            Tab("search", R.drawable.ic_search, R.string.tab_search),
+            Tab("mine", R.drawable.ic_person, R.string.tab_mine),
+        )
         private val own: LinearLayout? = if (EtesianToolbar.isAvailable(activity)) null else LinearLayout(activity).apply {
             background = EtesianToolbar.barBackground(activity, false)
             isClickable = true
@@ -227,17 +237,10 @@ object Ui {
         /** The height of the phone's own navigation buttons under the bar: the cells reach down through it. */
         private var below = 0
 
-        private fun clear(bar: LinearLayout) {
-            for (i in 0 until bar.childCount) bar.getChildAt(i).takeIf { it.tag != null }?.apply {
-                setPadding(0, 0, 0, below)
-                layoutParams = layoutParams.apply { height = dp(activity, 64) + below }
-            }
-        }
-
         init {
             own?.let { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
             line?.let { root.addView(it, LinearLayout.LayoutParams(-1, 0)) }
-            if (tabs.isEmpty()) back() else select(0)
+            select(chosen)
         }
 
         /**
@@ -247,49 +250,56 @@ object Ui {
         fun inset(all: Int, gestures: Boolean): Boolean {
             val bar = own ?: return false
             line!!.layoutParams = line.layoutParams.apply { height = if (gestures) all else 0 }
-            val px = if (gestures) 0 else all
-            below = px
-            if (tabs.isEmpty()) bar.setPadding(0, 0, 0, px) else clear(bar)
+            below = if (gestures) 0 else all
+            for (i in 0 until bar.childCount) bar.getChildAt(i).apply {
+                setPadding(0, 0, 0, below)
+                layoutParams = layoutParams.apply { height = dp(activity, 64) + below }
+            }
             return true
         }
 
-        private fun back() {
-            if (own == null) {
-                EtesianToolbar.of(activity).setStyle(EtesianToolbar.STYLE_LIGHT).setBack(true).setItems(emptyList()) {}
-                return
-            }
-            val side = dp(activity, 48)
-            own.addView(icon(R.drawable.ic_back, activity.getString(R.string.back)).apply {
-                background = EtesianToolbar.buttonBackground(activity, side, false)
-                setOnClickListener { @Suppress("DEPRECATION") activity.onBackPressed() }
-            }, LinearLayout.LayoutParams(side, side).apply { setMargins(dp(activity, 9), dp(activity, 8), 0, dp(activity, 8)) })
-        }
-
-        private fun icon(res: Int, label: String) = ImageView(activity).apply {
-            setImageResource(res)
-            imageTintList = ColorStateList.valueOf(EtesianToolbar.iconColor(false))
-            scaleType = ImageView.ScaleType.CENTER
-            contentDescription = label
-        }
-
         fun select(chosen: Int) {
+            val back = chosen < 0
+            val picture = if (back) R.drawable.bar_back else R.drawable.bar_back_off
             if (own == null) {
-                // Tabs are the top level: Back leaves the Store from any of them, so the bar has none.
-                EtesianToolbar.of(activity).setStyle(EtesianToolbar.STYLE_LIGHT).setBack(false).setItems(
-                    tabs.mapIndexed { i, t -> EtesianToolbar.Item.tab(t.id, t.icon, t.label, i == chosen) },
-                ) { id -> tabs.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let(choose) }
+                EtesianToolbar.of(activity).setStyle(EtesianToolbar.STYLE_LIGHT)
+                    .setBack(true).setBackEnabled(back).setBackImage(picture)
+                    .setItems(tabs.mapIndexed { i, t ->
+                        // The pictures have the N9's shading, for the light bar.
+                        EtesianToolbar.Item.tab(t.id, t.icon, activity.getString(t.label), i == chosen).setTinted(false)
+                    }) { id -> tabs.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let(choose) }
                 return
             }
             own.removeAllViews()
+            // Measured on the N9 (337 px wide): 56 px for Back, 70 for each view.
+            add(own, picture, 48, R.string.back, 0.8f).apply {
+                isEnabled = back
+                if (back) setOnClickListener { @Suppress("DEPRECATION") activity.onBackPressed() }
+            }
             tabs.forEachIndexed { i, t ->
-                own.addView(icon(t.icon, t.label).apply {
+                add(own, t.icon, 30, t.label, 1f).apply {
                     isSelected = i == chosen
                     if (i == chosen) setBackgroundColor(0x66FFFFFF)
                     setOnClickListener { choose(i) }
-                    tag = i
-                }, LinearLayout.LayoutParams(0, dp(activity, 64) + below, 1f))
+                }
             }
-            clear(own)
+        }
+
+        private fun add(bar: LinearLayout, picture: Int, size: Int, label: Int, weight: Float): View {
+            val image = ImageView(activity).apply { setImageResource(picture) }
+            val cell = object : FrameLayout(activity) {
+                override fun dispatchSetPressed(pressed: Boolean) {
+                    super.dispatchSetPressed(pressed)
+                    image.alpha = if (pressed) 0.6f else 1f
+                }
+
+                override fun getAccessibilityClassName(): CharSequence = android.widget.Button::class.java.name
+            }
+            cell.contentDescription = activity.getString(label)
+            cell.setPadding(0, 0, 0, below)
+            cell.addView(image, FrameLayout.LayoutParams(dp(activity, size), dp(activity, size), Gravity.CENTER))
+            bar.addView(cell, LinearLayout.LayoutParams(0, dp(activity, 64) + below, weight))
+            return cell
         }
     }
 

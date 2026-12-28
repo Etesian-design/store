@@ -2,10 +2,16 @@ package com.bompotis.etesian.store.ui
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.DrawableWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -115,9 +121,10 @@ class AppAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
                     setBackgroundColor(0xD0050D1E.toInt())
                 }
                 val box = FrameLayout(ctx).apply {
-                    background = BannerPicture(ctx.getDrawable(R.drawable.banner_home)!!)
-                    minimumHeight = d(184)
-                    addView(caption, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                    background = BannerPicture(BitmapFactory.decodeResource(ctx.resources, R.drawable.banner_home), ctx.resources.displayMetrics.density)
+                    // Under the logo and the bag, however tall large text makes the line.
+                    setPadding(0, d(140), 0, 0)
+                    addView(caption, FrameLayout.LayoutParams(-1, -2))
                 }
                 full(box)
                 Holder(box, caption)
@@ -217,19 +224,38 @@ class AppAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
     }
 }
 
-/** A wide picture at its view's height, held at its right end: a wider page shows more of its left. */
-private class BannerPicture(private val picture: Drawable) : DrawableWrapper(picture) {
-    // Not the picture's own size: it would make the view as large.
-    override fun getIntrinsicWidth() = -1
-    override fun getIntrinsicHeight() = -1
+/**
+ * The banner, centred: the Etesian logo, the small squircles and the bag are in its middle and always whole. A page
+ * narrower than them gets it smaller; one wider than the picture has its plain edges drawn on.
+ */
+private class BannerPicture(private val picture: Bitmap, private val density: Float) : Drawable() {
+    private companion object {
+        const val HEIGHT = 184f
+        /** The width of what is in the middle, with a little room at its sides. */
+        const val NEEDED = 392f
+        const val FOOT = 0xFF0B2F78.toInt()
+    }
+
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     override fun draw(canvas: Canvas) {
-        val scale = maxOf(bounds.height() / picture.intrinsicHeight.toFloat(), bounds.width() / picture.intrinsicWidth.toFloat())
-        val width = (picture.intrinsicWidth * scale).toInt()
-        picture.setBounds(bounds.right - width, bounds.top, bounds.right, bounds.top + (picture.intrinsicHeight * scale).toInt())
+        val height = HEIGHT * density * minOf(1f, bounds.width() / (NEEDED * density))
+        val width = height * picture.width / picture.height
+        val left = bounds.exactCenterX() - width / 2
+        val right = left + width
+        val top = bounds.top.toFloat()
         canvas.save()
         canvas.clipRect(bounds)
-        picture.draw(canvas)
+        canvas.drawColor(FOOT)
+        if (left > bounds.left) {
+            canvas.drawBitmap(picture, Rect(0, 0, 1, picture.height), RectF(bounds.left.toFloat(), top, left + 1, top + height), paint)
+            canvas.drawBitmap(picture, Rect(picture.width - 1, 0, picture.width, picture.height), RectF(right - 1, top, bounds.right.toFloat(), top + height), paint)
+        }
+        canvas.drawBitmap(picture, null, RectF(left, top, right, top + height), paint)
         canvas.restore()
     }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(filter: ColorFilter?) { paint.colorFilter = filter }
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.OPAQUE
 }

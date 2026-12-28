@@ -1,7 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- "home" of the Etesian icon set (github.com/Etesian-design/design, AGPL-3.0-only), drawn in its view's colour. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M4 11l8-7 8 7M6 9v11h12V9" />
+<!-- "home" of the Material Icons (Apache-2.0), in the finish of the N9's Store: darker at the top, a light edge under it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="30dp" android:height="30dp" android:viewportWidth="30" android:viewportHeight="30">
+    <group android:translateX="1.800" android:translateY="3.350" android:scaleX="1.10000" android:scaleY="1.10000">
+        <path android:pathData="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" android:fillColor="#8CFFFFFF" />
+    </group>
+    <group android:translateX="1.800" android:translateY="2.350" android:scaleX="1.10000" android:scaleY="1.10000">
+        <path android:pathData="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="3" android:endX="0" android:endY="20">
+                <item android:offset="0" android:color="#FF0C0C0E" /><item android:offset="0.5" android:color="#FF1E1E21" /><item android:offset="1" android:color="#FF5C5C60" />
+            </gradient></aapt:attr>
+        </path>
+    </group>
 </vector>

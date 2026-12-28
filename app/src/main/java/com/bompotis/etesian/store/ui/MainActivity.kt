@@ -34,6 +34,14 @@ class MainActivity : Activity() {
         private const val TAB_SEARCH = 2
         private const val TAB_MINE = 3
         private const val KEY_TAB = "tab"
+
+        /** One of the four views, from any other page: that page and the ones under it are left. */
+        fun open(from: Activity, tab: Int) {
+            from.startActivity(Intent(from, MainActivity::class.java).putExtra(KEY_TAB, tab))
+            // Opened from outside (a market link), it isn't over the Store's main page, which would not close it.
+            from.finish()
+            @Suppress("DEPRECATION") from.overridePendingTransition(0, 0)
+        }
     }
 
     private val scope = MainScope()
@@ -64,7 +72,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tab = savedInstanceState?.getInt(KEY_TAB, TAB_HOME) ?: TAB_HOME
+        tab = savedInstanceState?.getInt(KEY_TAB, TAB_HOME) ?: intent.getIntExtra(KEY_TAB, TAB_HOME)
         if (app.debuggable) intent.getStringExtra("github_base")?.let { base ->
             // Tests only: a GitHub API of their own (TestHook); "" takes it away again.
             getSharedPreferences("debug", MODE_PRIVATE).edit().putString("github_base", base).apply()
@@ -101,17 +109,20 @@ class MainActivity : Activity() {
             itemAnimator = null
         }
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        toolbar = Ui.Toolbar(this, root, listOf(
-            Ui.Tab("home", R.drawable.ic_home, getString(R.string.tab_home)),
-            Ui.Tab("categories", R.drawable.ic_list, getString(R.string.tab_categories)),
-            Ui.Tab("search", R.drawable.ic_search, getString(R.string.tab_search)),
-            Ui.Tab("mine", R.drawable.ic_person, getString(R.string.tab_mine)),
-        ), ::selectTab)
+        toolbar = Ui.Toolbar(this, root, tab, ::selectTab)
 
         // The window's decor view exists only after setContentView.
         setContentView(root)
         Ui.setupWindow(this, root, header.view, toolbar, list)
         list.clipToPadding = false
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val to = intent.getIntExtra(KEY_TAB, -1)
+        if (to < 0) return
+        list.scrollToPosition(0)
+        selectTab(to)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

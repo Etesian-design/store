@@ -1,0 +1,20 @@
+<!-- Back, where there is nothing to go back to as in the N9's Store: a squircle pressed into the bar, dark edge above and light below. The arrow is "arrow-left" (bold) of Phosphor Icons (MIT). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M45.50,24.00L45.47,27.07L45.37,29.02L45.20,30.69L44.97,32.19L44.68,33.56L44.32,34.83L43.89,36.01L43.40,37.10L42.84,38.13L42.22,39.08L41.54,39.97L40.79,40.79L39.97,41.54L39.08,42.22L38.13,42.84L37.10,43.40L36.01,43.89L34.83,44.32L33.56,44.68L32.19,44.97L30.69,45.20L29.02,45.37L27.07,45.47L24.00,45.50L20.93,45.47L18.98,45.37L17.31,45.20L15.81,44.97L14.44,44.68L13.17,44.32L11.99,43.89L10.90,43.40L9.87,42.84L8.92,42.22L8.03,41.54L7.21,40.79L6.46,39.97L5.78,39.08L5.16,38.13L4.60,37.10L4.11,36.01L3.68,34.83L3.32,33.56L3.03,32.19L2.80,30.69L2.63,29.02L2.53,27.07L2.50,24.00L2.53,20.93L2.63,18.98L2.80,17.31L3.03,15.81L3.32,14.44L3.68,13.17L4.11,11.99L4.60,10.90L5.16,9.87L5.78,8.92L6.46,8.03L7.21,7.21L8.03,6.46L8.92,5.78L9.87,5.16L10.90,4.60L11.99,4.11L13.17,3.68L14.44,3.32L15.81,3.03L17.31,2.80L18.98,2.63L20.93,2.53L24.00,2.50L27.07,2.53L29.02,2.63L30.69,2.80L32.19,3.03L33.56,3.32L34.83,3.68L36.01,4.11L37.10,4.60L38.13,5.16L39.08,5.78L39.97,6.46L40.79,7.21L41.54,8.03L42.22,8.92L42.84,9.87L43.40,10.90L43.89,11.99L44.32,13.17L44.68,14.44L44.97,15.81L45.20,17.31L45.37,18.98L45.47,20.93Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="2.5" android:endX="0" android:endY="45.5">
+                <item android:offset="0" android:color="#FFA9A8AD" /><item android:offset="0.35" android:color="#FFC4C3C8" /><item android:offset="1" android:color="#FFF4F3F6" />
+            </gradient></aapt:attr>
+        </path>
+    <path android:pathData="M44.50,24.00L44.47,26.92L44.37,28.79L44.22,30.38L44.00,31.81L43.72,33.11L43.37,34.32L42.97,35.45L42.50,36.49L41.97,37.47L41.38,38.38L40.72,39.22L40.00,40.00L39.22,40.72L38.38,41.38L37.47,41.97L36.49,42.50L35.45,42.97L34.32,43.37L33.11,43.72L31.81,44.00L30.38,44.22L28.79,44.37L26.92,44.47L24.00,44.50L21.08,44.47L19.21,44.37L17.62,44.22L16.19,44.00L14.89,43.72L13.68,43.37L12.55,42.97L11.51,42.50L10.53,41.97L9.62,41.38L8.78,40.72L8.00,40.00L7.28,39.22L6.62,38.38L6.03,37.47L5.50,36.49L5.03,35.45L4.63,34.32L4.28,33.11L4.00,31.81L3.78,30.38L3.63,28.79L3.53,26.92L3.50,24.00L3.53,21.08L3.63,19.21L3.78,17.62L4.00,16.19L4.28,14.89L4.63,13.68L5.03,12.55L5.50,11.51L6.03,10.53L6.62,9.62L7.28,8.78L8.00,8.00L8.78,7.28L9.62,6.62L10.53,6.03L11.51,5.50L12.55,5.03L13.68,4.63L14.89,4.28L16.19,4.00L17.62,3.78L19.21,3.63L21.08,3.53L24.00,3.50L26.92,3.53L28.79,3.63L30.38,3.78L31.81,4.00L33.11,4.28L34.32,4.63L35.45,5.03L36.49,5.50L37.47,6.03L38.38,6.62L39.22,7.28L40.00,8.00L40.72,8.78L41.38,9.62L41.97,10.53L42.50,11.51L42.97,12.55L43.37,13.68L43.72,14.89L44.00,16.19L44.22,17.62L44.37,19.21L44.47,21.08Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="3.5" android:endX="0" android:endY="44.5">
+                <item android:offset="0" android:color="#FFE4E4E6" /><item android:offset="1" android:color="#FFB6B7BA" />
+            </gradient></aapt:attr>
+        </path>
+    <group android:translateX="8.000" android:translateY="9.000" android:scaleX="0.12500" android:scaleY="0.12500">
+        <path android:pathData="M228,128a12,12,0,0,1-12,12H69l51.52,51.51a12,12,0,0,1-17,17l-72-72a12,12,0,0,1,0-17l72-72a12,12,0,0,1,17,17L69,116H216A12,12,0,0,1,228,128Z" android:fillColor="#80FFFFFF" />
+    </group>
+    <group android:translateX="8.000" android:translateY="8.000" android:scaleX="0.12500" android:scaleY="0.12500">
+        <path android:pathData="M228,128a12,12,0,0,1-12,12H69l51.52,51.51a12,12,0,0,1-17,17l-72-72a12,12,0,0,1,0-17l72-72a12,12,0,0,1,17,17L69,116H216A12,12,0,0,1,228,128Z" android:fillColor="#FF9E9EA2" />
+    </group>
+</vector>
