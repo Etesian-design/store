@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private var tab = TAB_HOME
     private var shownIndex: RepoIndex? = null
     private var shownTab = -1
+    private var shownNote: String? = null
     private var searchJob: Job? = null
     private var updatesJob: Job? = null
 
@@ -153,16 +154,17 @@ class MainActivity : Activity() {
         val idx = repo.index
         val err = repo.error
         // What went wrong is said where the catalogue is: at home, and in My stuff where it can be read again.
-        status.visibility = if (idx != null && !repo.busy && tab != TAB_HOME && tab != TAB_MINE) View.GONE else View.VISIBLE
-        status.text = when {
+        val said = when {
             repo.busy -> getString(R.string.updating)
+            idx != null && tab != TAB_HOME && tab != TAB_MINE -> null
             err != null -> getString(R.string.update_failed, err)
             idx == null -> getString(R.string.no_catalogue)
-            else -> {
-                status.visibility = View.GONE
-                ""
-            }
+            else -> null
         }
+        // At home it is under the banner, which stays where it is.
+        val note = said.takeIf { tab == TAB_HOME }
+        status.text = said
+        status.visibility = if (said == null || note != null) View.GONE else View.VISIBLE
         toolbar.select(tab)
         search.view.visibility = if (tab == TAB_SEARCH) View.VISIBLE else View.GONE
         header.title.visibility = if (tab == TAB_SEARCH) View.GONE else View.VISIBLE
@@ -172,33 +174,43 @@ class MainActivity : Activity() {
             else -> R.string.app_name
         })
 
-        if (!force && idx === shownIndex && tab == shownTab) {
+        if (!force && idx === shownIndex && tab == shownTab && note == shownNote) {
             adapter.notifyDataSetChanged()
             return
         }
         val tabChanged = tab != shownTab
         shownIndex = idx
         shownTab = tab
+        shownNote = note
+        val top = listOfNotNull(Item.Banner(getString(R.string.welcome)), note?.let { Item.Note(it) })
         if (idx == null) {
             // Settings are there also before the first catalogue.
-            adapter.items = if (tab == TAB_MINE) links() else emptyList()
+            adapter.items = when (tab) {
+                TAB_HOME -> top
+                TAB_MINE -> links()
+                else -> emptyList()
+            }
             return
         }
         fun row(a: FdroidApp) = Item.App(a, idx.categoryName(a))
         when (tab) {
             TAB_HOME -> adapter.items = buildList<Item> {
+                addAll(top)
                 if (idx.etesian.isNotEmpty()) {
-                    add(Item.Section(getString(R.string.section_etesian)))
+                    add(Item.Section(getString(R.string.section_featured)))
                     idx.etesian.forEach { add(row(it)) }
                 }
                 if (idx.fromGithub.isNotEmpty()) {
                     add(Item.Section(getString(R.string.section_github)))
                     idx.fromGithub.forEach { add(row(it)) }
                 }
-                add(Item.Section(getString(R.string.section_new)))
-                idx.byAdded.asSequence().filter { it.github == null }.take(10).forEach { add(row(it)) }
-                add(Item.Section(getString(R.string.section_updated)))
-                idx.byUpdated.asSequence().filter { it.github == null }.take(40).forEach { add(row(it)) }
+                val newest = idx.byAdded.asSequence().filter { it.github == null }.take(10).toList()
+                if (newest.isNotEmpty()) {
+                    add(Item.Section(getString(R.string.section_new)))
+                    newest.forEach { add(row(it)) }
+                    add(Item.Section(getString(R.string.section_updated)))
+                    idx.byUpdated.asSequence().filter { it.github == null }.take(40).forEach { add(row(it)) }
+                }
             }
             TAB_CATEGORIES -> adapter.items = idx.categories.map {
                 Item.Category(it.id, it.name, idx.categoryFaces[it.id])

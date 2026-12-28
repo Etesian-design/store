@@ -222,7 +222,9 @@ object Ui {
             background = EtesianToolbar.barBackground(activity, false)
             isClickable = true
         }
-        /** The height of the phone's own navigation under the bar: the cells reach down through it. */
+        /** Under the bar while Android's gesture line is there: left black, so the bar ends over the line. */
+        private val line: View? = own?.let { View(activity).apply { setBackgroundColor(Color.BLACK) } }
+        /** The height of the phone's own navigation buttons under the bar: the cells reach down through it. */
         private var below = 0
 
         private fun clear(bar: LinearLayout) {
@@ -234,12 +236,18 @@ object Ui {
 
         init {
             own?.let { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+            line?.let { root.addView(it, LinearLayout.LayoutParams(-1, 0)) }
             if (tabs.isEmpty()) back() else select(0)
         }
 
-        /** Tells the bar how much of the phone's navigation is under it; false when there is no bar of its own. */
-        fun inset(px: Int): Boolean {
+        /**
+         * Tells the bar how much of the phone's navigation is under it, and whether that is only the gesture line;
+         * false when there is no bar of its own (Etesian's toolbar, which has the gestures to itself).
+         */
+        fun inset(all: Int, gestures: Boolean): Boolean {
             val bar = own ?: return false
+            line!!.layoutParams = line.layoutParams.apply { height = if (gestures) all else 0 }
+            val px = if (gestures) 0 else all
             below = px
             if (tabs.isEmpty()) bar.setPadding(0, 0, 0, px) else clear(bar)
             return true
@@ -288,14 +296,20 @@ object Ui {
     /** Edge-to-edge: header grows under the status bar; the toolbar, or without its own bar the page's [list], over the navigation. */
     fun setupWindow(activity: Activity, root: View, header: View, toolbar: Toolbar, list: View) {
         activity.window.setDecorFitsSystemWindows(false)
-        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        activity.window.insetsController?.setSystemBarsAppearance(light, light)
+        val lightTop = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+        val lightBottom = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        activity.window.insetsController?.setSystemBarsAppearance(lightTop or lightBottom, lightTop or lightBottom)
         val hTop = header.paddingTop
         val bBottom = list.paddingBottom
         root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
             header.setPadding(header.paddingLeft, hTop + bars.top, header.paddingRight, header.paddingBottom)
-            if (!toolbar.inset(bars.bottom)) list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, bBottom + bars.bottom)
+            // Navigation buttons take taps; the gesture line does not.
+            val gestures = insets.getInsets(WindowInsets.Type.navigationBars()).bottom > 0 &&
+                insets.getInsets(WindowInsets.Type.tappableElement()).bottom == 0
+            val own = toolbar.inset(bars.bottom, gestures)
+            activity.window.insetsController?.setSystemBarsAppearance(if (own && gestures) 0 else lightBottom, lightBottom)
+            if (!own) list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, bBottom + bars.bottom)
             root.setPadding(bars.left, 0, bars.right, 0)
             insets
         }

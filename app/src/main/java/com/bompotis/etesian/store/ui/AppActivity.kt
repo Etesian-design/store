@@ -202,7 +202,7 @@ class AppActivity : Activity() {
         // A release that wasn't read yet has only its tag: its number is known once it is fetched.
         line(R.string.info_version, if (v.versionCode > 0) "${v.versionName} (${v.versionCode})" else v.versionName)
         line(R.string.info_source, app.github?.let { "github.com/$it" })
-        line(R.string.info_size, Ui.formatSize(v.size))
+        line(R.string.info_size, v.size.takeIf { it > 0 }?.let(Ui::formatSize))
         line(R.string.info_license, app.license)
         if (app.lastUpdated > 0) {
             line(R.string.info_updated, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(app.lastUpdated)))
@@ -219,6 +219,8 @@ class AppActivity : Activity() {
     }
 
     private fun buildPermissions(app: FdroidApp) {
+        // Its release wasn't read yet, so they aren't known.
+        if (app.github != null && app.suggested.versionName.isEmpty()) return
         content.addView(Ui.band(this, getString(R.string.permissions)))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val pm = packageManager

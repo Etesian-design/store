@@ -213,18 +213,7 @@ class GithubSource(
         for (e in entries()) {
             if (cancelled()) break
             val s = state(e)
-            when (val r = api.releases(e.repo, s.etag?.takeIf { s.releases != null }, token)) {
-                is GithubApi.Result.Releases -> { s.releases = r.json; s.etag = r.etag; s.error = "" }
-                is GithubApi.Result.NotChanged -> s.error = ""
-                is GithubApi.Result.NotFound ->
-                    if (e.etesian != null) { s.releases = "[]"; s.etag = null; s.error = "" } else s.error = "GitHub has no such repository, or it is private"
-                is GithubApi.Result.RateLimited -> {
-                    val at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(r.until))
-                    s.error = "GitHub takes no more requests from this network until $at" +
-                        if (token.isEmpty()) " (a token in the settings raises the limit)" else ""
-                }
-                is GithubApi.Result.Failed -> s.error = r.message
-            }
+            ask(e, s)
             if (s.error.isEmpty()) {
                 if (s.description.isEmpty() && e.etesian == null && s.releases != null && s.packageName == null) {
                     s.description = api.description(e.repo, token)
@@ -235,6 +224,22 @@ class GithubSource(
             save(e, s)
         }
         return failed
+    }
+
+    /** One request for the repository's releases; why it failed is in the state's error. */
+    private fun ask(e: Entry, s: State) {
+        when (val r = api.releases(e.repo, s.etag?.takeIf { s.releases != null }, token)) {
+            is GithubApi.Result.Releases -> { s.releases = r.json; s.etag = r.etag; s.error = "" }
+            is GithubApi.Result.NotChanged -> s.error = ""
+            is GithubApi.Result.NotFound ->
+                if (e.etesian != null) { s.releases = "[]"; s.etag = null; s.error = "" } else s.error = "GitHub has no such repository, or it is private"
+            is GithubApi.Result.RateLimited -> {
+                val at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(r.until))
+                s.error = "GitHub takes no more requests from this network until $at" +
+                    if (token.isEmpty()) " (a token in the settings raises the limit)" else ""
+            }
+            is GithubApi.Result.Failed -> s.error = r.message
+        }
     }
 
     /** A release that isn't taken: not what it says, not this app, or signed with a key that isn't accepted. */
@@ -340,6 +345,12 @@ class GithubSource(
     fun prepare(app: FdroidApp, cancelled: () -> Boolean, progress: (Long, Long) -> Unit): File {
         val e = entries().firstOrNull { it.repo == app.github } ?: throw IOException("The repository is no longer in the list")
         val s = state(e)
+        if (s.releases == null) {
+            // In the list before GitHub could be asked ([unread]): asked now.
+            ask(e, s)
+            save(e, s)
+            if (s.error.isNotEmpty()) throw IOException(s.error)
+        }
         val p = pick(e, s) ?: throw IOException("Its releases have no APK for this phone")
         return read(e, s, p, cancelled, progress)
     }
@@ -348,8 +359,24 @@ class GithubSource(
 
     fun apps(): List<FdroidApp> = entries().mapNotNull { e -> app(e, state(e)) }
 
+    /**
+     * One of Etesian's own before its releases were read (the first start, or GitHub takes no more requests from
+     * this network): what the Store knows of it itself, with no version, so it is never offered as an update.
+     */
+    private fun unread(repo: String, own: Etesian.App) = FdroidApp(
+        packageName = own.packageName, name = own.name, summary = own.summary, description = "",
+        author = repo.substringBefore('/'), license = null, webSite = "https://github.com/$repo",
+        icon = ImageLoader.OWN + own.icon, categories = listOf(CATEGORY), screenshots = emptyList(), added = 0, lastUpdated = 0,
+        suggested = Version("", 0, "", "", 0, 0, emptyList(), emptyList(), 0),
+    ).also {
+        it.repo = ""
+        it.github = repo
+        it.etesian = true
+    }
+
     private fun app(e: Entry, s: State): FdroidApp? {
         val pkg = s.packageName ?: e.etesian?.packageName ?: return null
+        if (s.releases == null && e.etesian != null) return unread(e.repo, e.etesian)
         val p = pick(e, s) ?: return null
         val read = s.read?.takeIf { it.asset == p.apk.id }
         val version = Version(

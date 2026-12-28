@@ -2,6 +2,10 @@ package com.bompotis.etesian.store.ui
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +20,8 @@ import com.bompotis.etesian.store.data.FdroidApp
 import com.bompotis.etesian.store.ui.Ui.oneLine
 
 sealed class Item {
+    /** The picture over the home view, with its line of text. */
+    class Banner(val text: String) : Item()
     class Section(val title: String) : Item()
     class App(val app: FdroidApp, val category: String?) : Item()
     class Category(val id: String, val name: String, val face: FdroidApp?) : Item()
@@ -56,6 +62,7 @@ class AppAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
         is Item.Note -> 3
         is Item.Link -> 4
         is Item.Button -> 5
+        is Item.Banner -> 6
     }
 
     /** One of the kinds of row; it only has the views its kind uses. */
@@ -99,6 +106,21 @@ class AppAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
                 col.addView(rule)
                 col.addView(row, LinearLayout.LayoutParams(-1, -2))
                 Holder(col, title, second = detail, end = chevron, rule = rule)
+            }
+            6 -> {
+                val caption = Ui.text(ctx, 20f, Color.WHITE, Ui.light).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minHeight = d(44)
+                    setPadding(d(Ui.SIDE + 2), d(6), d(Ui.SIDE), d(6))
+                    setBackgroundColor(0xD0050D1E.toInt())
+                }
+                val box = FrameLayout(ctx).apply {
+                    background = BannerPicture(ctx.getDrawable(R.drawable.banner_home)!!)
+                    minimumHeight = d(184)
+                    addView(caption, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                }
+                full(box)
+                Holder(box, caption)
             }
             else -> {
                 val button = Ui.button(ctx)
@@ -157,6 +179,7 @@ class AppAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
         holder as Holder
         when (val item = items[position]) {
             is Item.Section -> holder.title.text = item.title
+            is Item.Banner -> holder.title.text = item.text
             is Item.Note -> {
                 holder.title.text = item.text
                 holder.title.typeface = if (item.strong) Ui.bold else Ui.regular
@@ -191,5 +214,22 @@ class AppAdapter(private val activity: Activity) : RecyclerView.Adapter<Recycler
                 holder.itemView.setOnClickListener { AppActivity.start(activity, app.packageName) }
             }
         }
+    }
+}
+
+/** A wide picture at its view's height, held at its right end: a wider page shows more of its left. */
+private class BannerPicture(private val picture: Drawable) : DrawableWrapper(picture) {
+    // Not the picture's own size: it would make the view as large.
+    override fun getIntrinsicWidth() = -1
+    override fun getIntrinsicHeight() = -1
+
+    override fun draw(canvas: Canvas) {
+        val scale = maxOf(bounds.height() / picture.intrinsicHeight.toFloat(), bounds.width() / picture.intrinsicWidth.toFloat())
+        val width = (picture.intrinsicWidth * scale).toInt()
+        picture.setBounds(bounds.right - width, bounds.top, bounds.right, bounds.top + (picture.intrinsicHeight * scale).toInt())
+        canvas.save()
+        canvas.clipRect(bounds)
+        picture.draw(canvas)
+        canvas.restore()
     }
 }

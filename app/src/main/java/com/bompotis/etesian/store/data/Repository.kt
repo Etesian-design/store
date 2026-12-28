@@ -87,7 +87,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
                 val ctx = coroutineContext
                 githubFailed = github.refresh(mayDownload = true, cancelled = { !ctx.isActive })
                 merge()
-                error = if (githubFailed.isEmpty()) null else githubFailed.joinToString()
+                error = if (githubFailed.isEmpty()) null else githubNames().joinToString()
             } finally {
                 busy = false
                 ChangeBus.post(ChangeBus.INDEX)
@@ -96,6 +96,8 @@ class Repository(private val context: Context, private val scope: CoroutineScope
     }
 
     private var githubFailed: List<String> = emptyList()
+    /** For the message: by name while they are few; when it is most of them, GitHub itself is what couldn't be read. */
+    private fun githubNames(): List<String> = if (githubFailed.size > 3) listOf("GitHub") else githubFailed
     private val metered: Boolean get() = context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
     /** The list changed in the settings: shows what is cached at once, then fetches what is new. */
@@ -147,7 +149,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
                     val ctx = coroutineContext
                     githubFailed = github.refresh(mayDownload = force || !metered, cancelled = { !ctx.isActive })
                 }
-                failed += githubFailed
+                failed += githubNames()
                 merge()
                 if (failed.isNotEmpty()) error = failed.joinToString()
                 if (due) prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
