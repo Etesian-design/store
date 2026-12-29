@@ -7,7 +7,7 @@ coroutines = "1.8.1"
 junit = "4.13.2"
 json = "20240303"
 # Etesian's shared UI libraries (github.com/Etesian-design/android-ui)
-etesianUi = "0.4.1"
+etesianUi = "0.5.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
