@@ -1,6 +1,7 @@
 package com.bompotis.etesian.store.data.github
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -63,16 +64,25 @@ class GithubSource(
         const val CATEGORY = "Etesian"
         /** An icon's file. Until 0.1.0 it was ".png", cut to the phone's shape: our own apps don't use those any more. */
         private const val SQUARE = "-square.png"
+
+        /** The token has a file of its own, which stays out of backups (res/xml/data_extraction_rules.xml). Until 0.3.1 it was in "github". */
+        internal fun secrets(ctx: Context): SharedPreferences {
+            val to = ctx.getSharedPreferences("secrets", Context.MODE_PRIVATE)
+            val from = ctx.getSharedPreferences("github", Context.MODE_PRIVATE)
+            from.getString(KEY_TOKEN, null)?.let { if (to.edit().putString(KEY_TOKEN, it).commit()) from.edit().remove(KEY_TOKEN).commit() }
+            return to
+        }
     }
 
     private val prefs = context.getSharedPreferences("github", Context.MODE_PRIVATE)
+    private val secrets = secrets(context)
     private val dir = File(context.filesDir, "github").apply { mkdirs() }
     private val apks = File(context.cacheDir, "github-apks").apply { mkdirs() }
     private val states = ConcurrentHashMap<String, State>()
 
     var token: String
-        get() = prefs.getString(KEY_TOKEN, "").orEmpty()
-        set(v) { prefs.edit().putString(KEY_TOKEN, v.trim()).apply() }
+        get() = secrets.getString(KEY_TOKEN, "").orEmpty()
+        set(v) { secrets.edit().putString(KEY_TOKEN, v.trim()).apply() }
 
     // ---- the list ----
 

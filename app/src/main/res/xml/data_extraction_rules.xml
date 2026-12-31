@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a backup leaves out: the GitHub token, and what is fetched again. It goes only where this phone encrypts it first. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <exclude domain="sharedpref" path="secrets.xml" />
+        <exclude domain="sharedpref" path="debug.xml" />
+        <exclude domain="file" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="secrets.xml" />
+        <exclude domain="sharedpref" path="debug.xml" />
+        <exclude domain="file" path="." />
+    </device-transfer>
+</data-extraction-rules>
