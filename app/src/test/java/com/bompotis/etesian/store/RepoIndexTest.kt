@@ -34,4 +34,17 @@ class RepoIndexTest {
 
     @Test fun aCategoryListsNewestFirst() =
         assertEquals(listOf("Maps Plus", "Maps"), index.inCategory("Navigation").map { it.name })
+
+    /** What the phone's search gets ([SearchProvider]): the apps still to install, by name first, not more than asked for. */
+    @Test fun thePhonesSearchGetsWhatIsNotInstalled() {
+        fun found(limit: Int, vararg installed: String) = SearchProvider.found(index, "maps", limit) { it in installed }.map { it.packageName }
+        assertEquals(listOf("org.a.maps", "org.b.mapsplus", "org.c.notes"), found(8))
+        assertEquals(listOf("org.b.mapsplus", "org.c.notes"), found(8, "org.a.maps"))
+        assertEquals(listOf("org.a.maps"), found(1))
+        fun by(words: String) = SearchProvider.found(index, words, 8) { false }.map { it.packageName }
+        assertEquals("every word, of the name or the summary", listOf("org.a.maps"), by("OFFLINE mapś"))
+        assertEquals("words from their start only", emptyList<String>(), by("aps"))
+        assertEquals(emptyList<String>(), by(" . "))
+        assertEquals(listOf("org.a.maps", "Maps", "Offline maps", ""), SearchProvider.row(index.apps.getValue("org.a.maps")).toList())
+    }
 }
